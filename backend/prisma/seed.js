@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 const password = process.env.SEED_PASSWORD;
+const DAYS_OF_SESSIONS = 60; // enough for the demo to stay usable for weeks
 
 // Dhaka is UTC+6 all year. dayOffset 0 is today in Dhaka.
 function dhakaTime(dayOffset, hour) {
@@ -79,31 +80,27 @@ async function seed(tx, passwordHash) {
     );
   }
 
-  // Every doctor works mornings in one branch and evenings in the other for 7 days.
-  let tomorrowMorning;
-  for (let day = 0; day < 7; day += 1) {
+  // Every doctor works mornings in one branch and evenings in the other.
+  const schedule = [];
+  for (let day = 0; day < DAYS_OF_SESSIONS; day += 1) {
     for (const [index, doctor] of doctors.entries()) {
       const [first, second] = index % 2 === 0 ? [dhanmondi, uttara] : [uttara, dhanmondi];
-      const base = { doctorId: doctor.id, slotMinutes: 15 };
-      const morning = await tx.doctorSession.create({
-        data: {
-          ...base,
-          branchId: first.id,
-          startsAt: dhakaTime(day, 10),
-          endsAt: dhakaTime(day, 13),
-        },
-      });
-      await tx.doctorSession.create({
-        data: {
-          ...base,
-          branchId: second.id,
-          startsAt: dhakaTime(day, 17),
-          endsAt: dhakaTime(day, 20),
-        },
-      });
-      if (day === 1 && index === 0) tomorrowMorning = morning;
+      const addSession = (branch, startHour, endHour) =>
+        schedule.push({
+          doctorId: doctor.id,
+          branchId: branch.id,
+          slotMinutes: 15,
+          startsAt: dhakaTime(day, startHour),
+          endsAt: dhakaTime(day, endHour),
+        });
+      addSession(first, 10, 13);
+      addSession(second, 17, 20);
     }
   }
+  await tx.doctorSession.createMany({ data: schedule });
+  const tomorrowMorning = await tx.doctorSession.findFirstOrThrow({
+    where: { doctorId: doctors[0].id, startsAt: dhakaTime(1, 10) },
+  });
 
   for (const [index, patient] of patients.slice(0, 4).entries()) {
     await tx.appointment.create({
