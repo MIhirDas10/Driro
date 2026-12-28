@@ -21,6 +21,7 @@ const publicUser = ({ id, email, fullName, role, branch, patient, doctor }) => (
   branch: branch && { id: branch.id, name: branch.name },
   patientId: patient?.id ?? null,
   doctorId: doctor?.id ?? null,
+  photoUrl: doctor?.photoUrl ?? null,
 });
 const profile = { branch: true, patient: true, doctor: true };
 

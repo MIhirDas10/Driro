@@ -71,9 +71,9 @@ The rules are defined in [`backend/src/lib/access.js`](backend/src/lib/access.js
 
 ### Try the live queue
 
-1. Log in as the patient and book today's next slot with Dr. Demo Nahar.
+1. Log in as the patient and book today's next slot with Dr. Shirin Nahar.
 2. In a private window, log in as reception and check the patient in.
-3. In another browser, log in as Dr. Demo Nahar and call the next patient.
+3. In another browser, log in as Dr. Shirin Nahar and call the next patient.
 
 The patient's screen updates by itself.
 
@@ -85,7 +85,7 @@ The patient's screen updates by itself.
 
 ### Try the lab workflow
 
-1. Log in as Dr. Demo Nahar and open **Lab orders**. One result is waiting for approval. Tests can also be ordered from the queue once a visit has started.
+1. Log in as Dr. Shirin Nahar and open **Lab orders**. One result is waiting for approval. Tests can also be ordered from the queue once a visit has started.
 2. Log in as the lab technician to collect a sample, start testing and enter a result.
 3. Back as the doctor, approve the result or send it back with a reason.
 4. The patient gets a notification and finds the result under **My reports**.

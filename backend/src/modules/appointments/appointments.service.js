@@ -1,6 +1,7 @@
 import { appointmentScope } from '../../lib/access.js';
 import { writeAudit } from '../../lib/audit.js';
 import { prisma } from '../../lib/db.js';
+import { doctorSummary, toDoctor } from '../../lib/doctors.js';
 import { AppError, forbidden, isUniqueViolation, notFound } from '../../lib/errors.js';
 import {
   BOOKABLE_STATUSES,
@@ -19,7 +20,7 @@ const include = {
   session: {
     include: {
       branch: { select: { id: true, name: true } },
-      doctor: { select: { id: true, speciality: true, user: { select: { fullName: true } } } },
+      doctor: { select: doctorSummary },
     },
   },
 };
@@ -35,11 +36,7 @@ const toAppointment = ({ id, status, slotNumber, version, patient, session, ...r
   patient: { id: patient.id, patientNumber: patient.patientNumber, fullName: patient.fullName },
   sessionId: session.id,
   branch: session.branch,
-  doctor: {
-    id: session.doctor.id,
-    fullName: session.doctor.user.fullName,
-    speciality: session.doctor.speciality,
-  },
+  doctor: toDoctor(session.doctor),
 });
 
 const findActive = (db, sessionId, patientId) =>

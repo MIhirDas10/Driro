@@ -1,6 +1,7 @@
 import { appointmentScope, sessionScope } from '../../lib/access.js';
 import { writeAudit } from '../../lib/audit.js';
 import { prisma } from '../../lib/db.js';
+import { doctorSummary, toDoctor } from '../../lib/doctors.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { BOOKABLE_STATUSES, dhakaTime, freeSlots, overlaps, slotTimes } from '../../lib/slots.js';
 import { announceQueueChange } from '../queue/queue.events.js';
@@ -11,10 +12,8 @@ const NOT_YET_SEEN = ['BOOKED', 'CHECKED_IN', 'IN_CONSULTATION'];
 
 const sessionInclude = {
   branch: { select: { id: true, name: true } },
-  doctor: { select: { id: true, speciality: true, user: { select: { fullName: true } } } },
+  doctor: { select: doctorSummary },
 };
-
-const toDoctor = ({ id, speciality, user }) => ({ id, speciality, fullName: user.fullName });
 
 // Cancels the session, every open booking and tells every patient in one
 // transaction, so it is never possible for only some of them to be told.

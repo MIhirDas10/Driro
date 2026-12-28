@@ -48,7 +48,7 @@ function EarlierVisit({ appointment }) {
   return (
     <li className="row">
       <div className="row-main person">
-        <Avatar name={doctor.fullName} />
+        <Avatar name={doctor.fullName} photo={doctor.photoUrl} />
         <div>
           <h2>{doctor.fullName}</h2>
           <p>

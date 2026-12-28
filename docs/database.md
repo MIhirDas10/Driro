@@ -66,6 +66,7 @@ erDiagram
     uuid user_id FK, UK
     text speciality
     text qualifications
+    text photo_url
   }
   doctor_sessions {
     uuid id PK

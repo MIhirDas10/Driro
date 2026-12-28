@@ -56,7 +56,7 @@ export function DoctorCard({ doctor, sessions }) {
   return (
     <li className="doctor-card">
       <div className="person">
-        <Avatar name={doctor.fullName} size="large" />
+        <Avatar name={doctor.fullName} photo={doctor.photoUrl} size="large" />
         <div>
           <h3>{doctor.fullName}</h3>
           <p className="speciality">

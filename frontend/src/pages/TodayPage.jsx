@@ -42,7 +42,7 @@ export function TodayPage() {
         {(data ?? []).map((session) => (
           <li key={session.id} className="row">
             <div className="row-main person">
-              <Avatar name={session.doctor.fullName} />
+              <Avatar name={session.doctor.fullName} photo={session.doctor.photoUrl} />
               <div>
                 <h2>{session.doctor.fullName}</h2>
                 <p>

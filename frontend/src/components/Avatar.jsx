@@ -13,11 +13,11 @@ const initials = (name) =>
 const colourOf = (name) =>
   [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % COLOURS;
 
-export function Avatar({ name, size }) {
+export function Avatar({ name, photo, size }) {
   const classes = ['avatar', `avatar-${colourOf(name)}`, size && `avatar-${size}`];
   return (
     <span className={classes.filter(Boolean).join(' ')} aria-hidden="true">
-      {initials(name)}
+      {photo ? <img src={photo} alt="" /> : initials(name)}
     </span>
   );
 }

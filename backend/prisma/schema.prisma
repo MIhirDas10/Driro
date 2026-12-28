@@ -133,6 +133,7 @@ model Doctor {
   userId         String @unique @map("user_id") @db.Uuid
   speciality     String
   qualifications String
+  photoUrl       String? @map("photo_url")
 
   user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
   sessions  DoctorSession[]

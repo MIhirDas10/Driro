@@ -20,7 +20,7 @@ const APPOINTMENT_STATUSES = [
 const LAB_STATUSES = ['ORDERED', 'SAMPLE_COLLECTED', 'TESTING', 'AWAITING_APPROVAL', 'RELEASED'];
 
 const branch = model({ id, name: text });
-const doctor = model({ id, fullName: text, speciality: text });
+const doctor = model({ id, fullName: text, speciality: text, photoUrl: text.nullable() });
 const patientName = model({ id, patientNumber: text, fullName: text });
 const patientContact = patientName.extend({ phone: text });
 
@@ -32,6 +32,7 @@ export const user = model({
   branch: branch.nullable(),
   patientId: id.nullable(),
   doctorId: id.nullable(),
+  photoUrl: text.nullable(),
 });
 
 export const branchDetails = branch.extend({ address: text, phone: text });

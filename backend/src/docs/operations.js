@@ -13,7 +13,7 @@ const staffQueue = one('queue', models.staffQueue);
 const user = one('user', models.user);
 
 const PERSON = {
-  fullName: 'Demo Rahim',
+  fullName: 'Rahim Uddin',
   phone: '01700000000',
   dateOfBirth: '1992-04-18',
   gender: 'MALE',

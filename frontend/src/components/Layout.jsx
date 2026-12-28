@@ -76,7 +76,7 @@ export function Layout() {
                     {unread > 0 && <span className="badge">{unread}</span>}
                   </Link>
                 )}
-                <Avatar name={user.fullName} size="small" />
+                <Avatar name={user.fullName} photo={user.photoUrl} size="small" />
                 <span className="account-name">
                   {user.fullName}
                   <small>

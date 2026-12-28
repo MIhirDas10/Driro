@@ -34,45 +34,61 @@ async function seed(tx, passwordHash) {
     },
   });
 
-  await addUser('admin@clinic.test', 'Demo Admin', 'ADMIN');
-  await addUser(
-    'reception.dhanmondi@clinic.test',
-    'Demo Reception Dhanmondi',
-    'RECEPTIONIST',
-    dhanmondi.id,
-  );
-  await addUser('reception.uttara@clinic.test', 'Demo Reception Uttara', 'RECEPTIONIST', uttara.id);
+  await addUser('admin@clinic.test', 'Nasrin Haque', 'ADMIN');
+  await addUser('reception.dhanmondi@clinic.test', 'Sadia Islam', 'RECEPTIONIST', dhanmondi.id);
+  await addUser('reception.uttara@clinic.test', 'Rakib Hossain', 'RECEPTIONIST', uttara.id);
   const labTech = await addUser(
     'lab.dhanmondi@clinic.test',
-    'Demo Lab Dhanmondi',
+    'Arif Chowdhury',
     'LAB_TECHNICIAN',
     dhanmondi.id,
   );
-  await addUser('lab.uttara@clinic.test', 'Demo Lab Uttara', 'LAB_TECHNICIAN', uttara.id);
+  await addUser('lab.uttara@clinic.test', 'Mitu Akter', 'LAB_TECHNICIAN', uttara.id);
 
   const doctors = [];
-  for (const [email, name, speciality, qualifications] of [
-    ['doctor.rahman@clinic.test', 'Dr. Demo Rahman', 'Medicine', 'MBBS, FCPS (Medicine)'],
-    ['doctor.sultana@clinic.test', 'Dr. Demo Sultana', 'Cardiology', 'MBBS, MD (Cardiology)'],
-    ['doctor.karim@clinic.test', 'Dr. Demo Karim', 'Paediatrics', 'MBBS, DCH'],
-    ['doctor.nahar@clinic.test', 'Dr. Demo Nahar', 'General Practice', 'MBBS'],
+  for (const [email, name, speciality, qualifications, photo] of [
+    [
+      'doctor.rahman@clinic.test',
+      'Dr. Tanvir Rahman',
+      'Medicine',
+      'MBBS, FCPS (Medicine)',
+      'tanvir-rahman',
+    ],
+    [
+      'doctor.sultana@clinic.test',
+      'Dr. Nusrat Sultana',
+      'Cardiology',
+      'MBBS, MD (Cardiology)',
+      'nusrat-sultana',
+    ],
+    ['doctor.karim@clinic.test', 'Dr. Imran Karim', 'Paediatrics', 'MBBS, DCH', 'imran-karim'],
+    ['doctor.nahar@clinic.test', 'Dr. Shirin Nahar', 'General Practice', 'MBBS', 'shirin-nahar'],
   ]) {
     const user = await addUser(email, name, 'DOCTOR');
-    doctors.push(await tx.doctor.create({ data: { userId: user.id, speciality, qualifications } }));
+    const photoUrl = `/doctors/${photo}.svg`; // served by the website
+    doctors.push(
+      await tx.doctor.create({ data: { userId: user.id, speciality, qualifications, photoUrl } }),
+    );
   }
 
   const patients = [];
-  for (const [index, name] of ['Ayesha', 'Babul', 'Chitra', 'Dipu', 'Esha', 'Farid'].entries()) {
+  const patientNames = [
+    'Ayesha Khatun',
+    'Babul Mia',
+    'Chitra Roy',
+    'Dipu Barua',
+    'Esha Karmakar',
+    'Farid Uddin',
+  ];
+  for (const [index, name] of patientNames.entries()) {
     // The last two are walk-ins without a login.
     const user =
-      index < 4
-        ? await addUser(`patient${index + 1}@clinic.test`, `Demo ${name}`, 'PATIENT')
-        : null;
+      index < 4 ? await addUser(`patient${index + 1}@clinic.test`, name, 'PATIENT') : null;
     patients.push(
       await tx.patient.create({
         data: {
           userId: user?.id,
-          fullName: `Demo ${name}`,
+          fullName: name,
           phone: `0100000010${index + 1}`,
           dateOfBirth: new Date(Date.UTC(1980 + index * 4, index, 10)),
           gender: index % 2 === 0 ? 'FEMALE' : 'MALE',
@@ -120,10 +136,10 @@ async function seed(tx, passwordHash) {
 
   // One lab order at each stage.
   const base = { branchId: dhanmondi.id, orderedByDoctorId: allDayDoctor.id };
-  const withResult = {
-    result: 'Fictional result: within the normal range.',
-    resultEnteredById: labTech.id,
-  };
+  const bloodCount =
+    'Haemoglobin 13.2 g/dL, white cells 7,400 per µL, platelets 265,000 per µL. All within the normal range.';
+  const lipids =
+    'Total cholesterol 186 mg/dL, LDL 112 mg/dL, HDL 48 mg/dL, triglycerides 130 mg/dL.';
   await tx.labOrder.createMany({
     data: [
       {
@@ -131,7 +147,8 @@ async function seed(tx, passwordHash) {
         patientId: patients[0].id,
         testName: 'Complete Blood Count',
         status: 'RELEASED',
-        ...withResult,
+        result: bloodCount,
+        resultEnteredById: labTech.id,
         approvedById: allDayDoctor.userId,
         releasedAt: new Date(),
       },
@@ -140,7 +157,8 @@ async function seed(tx, passwordHash) {
         patientId: patients[0].id,
         testName: 'Lipid Profile',
         status: 'AWAITING_APPROVAL',
-        ...withResult,
+        result: lipids,
+        resultEnteredById: labTech.id,
       },
       { ...base, patientId: patients[1].id, testName: 'Blood Glucose', status: 'TESTING' },
       {

@@ -42,7 +42,7 @@ export function VisitCard({ appointment }) {
     <li className="panel visit">
       <div className="visit-head">
         <div className="person">
-          <Avatar name={doctor.fullName} size="large" />
+          <Avatar name={doctor.fullName} photo={doctor.photoUrl} size="large" />
           <div>
             <h2>{doctor.fullName}</h2>
             <p>{doctor.speciality}</p>

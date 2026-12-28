@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/db.js';
+import { doctorSummary, toDoctor } from '../../lib/doctors.js';
 import { notFound } from '../../lib/errors.js';
 import { BOOKABLE_STATUSES, countSlots, dhakaDay, freeSlots } from '../../lib/slots.js';
 
@@ -6,14 +7,7 @@ const DAYS_AHEAD = 14;
 
 const include = {
   branch: { select: { id: true, name: true, address: true } },
-  doctor: {
-    select: {
-      id: true,
-      speciality: true,
-      qualifications: true,
-      user: { select: { fullName: true } },
-    },
-  },
+  doctor: { select: { ...doctorSummary, qualifications: true } },
   // Slot numbers only. Who booked them must never reach this public endpoint.
   appointments: { where: { status: { not: 'CANCELLED' } }, select: { slotNumber: true } },
 };
@@ -27,12 +21,7 @@ const describe = (session, free) => ({
   endsAt: session.endsAt,
   slotMinutes: session.slotMinutes,
   branch: session.branch,
-  doctor: {
-    id: session.doctor.id,
-    fullName: session.doctor.user.fullName,
-    speciality: session.doctor.speciality,
-    qualifications: session.doctor.qualifications,
-  },
+  doctor: { ...toDoctor(session.doctor), qualifications: session.doctor.qualifications },
   totalSlots: countSlots(session),
   freeSlotCount: free.length,
   nextFreeAt: free[0]?.startsAt ?? null,

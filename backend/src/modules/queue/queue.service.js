@@ -1,6 +1,7 @@
 import { appointmentScope, HELD_OR_DISPLACED, sessionScope } from '../../lib/access.js';
 import { writeAudit } from '../../lib/audit.js';
 import { prisma } from '../../lib/db.js';
+import { doctorSummary, toDoctor } from '../../lib/doctors.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { estimateCallTime, patientsAhead } from '../../lib/queue.js';
 import { BOOKABLE_STATUSES, dhakaDate, dhakaDay, slotTimes } from '../../lib/slots.js';
@@ -8,7 +9,7 @@ import { announceQueueChange } from './queue.events.js';
 
 const include = {
   branch: { select: { id: true, name: true } },
-  doctor: { select: { id: true, speciality: true, user: { select: { fullName: true } } } },
+  doctor: { select: doctorSummary },
   appointments: {
     where: HELD_OR_DISPLACED,
     include: {
@@ -25,11 +26,7 @@ const sessionSummary = (session) => ({
   startsAt: session.startsAt,
   endsAt: session.endsAt,
   branch: session.branch,
-  doctor: {
-    id: session.doctor.id,
-    fullName: session.doctor.user.fullName,
-    speciality: session.doctor.speciality,
-  },
+  doctor: toDoctor(session.doctor),
 });
 
 const count = (appointments, status) =>
