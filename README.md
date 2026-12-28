@@ -2,16 +2,27 @@
 
 Appointment booking, live queue and lab reports for a multi-branch healthcare and diagnostic center.
 
-> Work in progress. The database is ready; the API and frontend come next.
-> All people and medical data in this project are fictional.
+All people and medical data in this project are fictional.
+
+## Features
+
+- **Free slots:** anyone can check a doctor's availability before travelling.
+- **Safe booking:** a database constraint guarantees that a slot has at most one active booking, even when many patients request it at once. Repeated requests return the first booking.
+- **Role-based access:** five roles, checked on the server. Staff are limited to their own branch where it matters.
+- **Private results:** patients see a lab result only after it has been approved and released.
+- **Accountability:** changes are written to an append-only audit log in the same transaction.
 
 ## Stack
 
-React, Express, PostgreSQL (with Prisma) and a REST API.
+| Part | Technology |
+|---|---|
+| API | Node.js, Express, Zod |
+| Database | PostgreSQL, Prisma |
+| Tests | Vitest, Supertest |
 
-## Run the database locally
+## Getting started
 
-You need Node.js 20 or newer. PostgreSQL comes with the dev dependencies.
+You need Node.js 20 or newer. A local PostgreSQL server is installed with the development dependencies.
 
 ```bash
 cd backend
@@ -20,15 +31,47 @@ cp .env.example .env
 npm run db:start
 npm run db:migrate
 npm run db:seed
+npm run dev
 ```
 
-Stop it with `npm run db:stop`. Your data is kept.
+The API runs on http://localhost:4000. Open `/api/health` to check it.
 
-## Run the tests
+Stop the database with `npm run db:stop`. The data is kept.
+
+## Demo accounts
+
+All accounts share the password set by `SEED_PASSWORD` in `backend/.env.example`.
+
+| Role | Email | Access |
+|---|---|---|
+| Admin | `admin@clinic.test` | All branches, without medical results |
+| Receptionist | `reception.dhanmondi@clinic.test` | All patients; appointments and lab progress of their branch |
+| Doctor | `doctor.rahman@clinic.test` | Their own patients and the tests they ordered |
+| Lab technician | `lab.dhanmondi@clinic.test` | Lab orders of their branch |
+| Patient | `patient1@clinic.test` | Their own record, appointments and released results |
+
+The rules are defined in [`backend/src/lib/access.js`](backend/src/lib/access.js).
+
+## Tests
 
 ```bash
 cd backend
 npm test
+npm run lint
+npm run format:check
 ```
 
-The tests start their own temporary database, so they never touch your local data.
+The tests start their own temporary database, so local data is never touched.
+
+## Project structure
+
+```text
+backend/
+  prisma/       Schema, migrations and demo data
+  scripts/      Local PostgreSQL server
+  src/
+    lib/        Access rules, audit log, slots and shared helpers
+    middleware/ Login, validation and error handling
+    modules/    One folder per feature, with its routes and service
+  tests/        Database, access and booking tests
+```
