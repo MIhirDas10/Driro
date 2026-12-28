@@ -1,0 +1,115 @@
+// Fictional demo data. Safe to run twice: it stops if data already exists.
+import 'dotenv/config';
+import bcrypt from 'bcryptjs';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+const password = process.env.SEED_PASSWORD;
+
+// Dhaka is UTC+6 all year. dayOffset 0 is today in Dhaka.
+function dhakaTime(dayOffset, hour) {
+  const day = new Date(Date.now() + (6 + dayOffset * 24) * 3_600_000).toISOString().slice(0, 10);
+  return new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+06:00`);
+}
+
+async function seed(tx, passwordHash) {
+  const addUser = (email, fullName, role, branchId) =>
+    tx.user.create({ data: { email, fullName, role, branchId, passwordHash } });
+
+  const dhanmondi = await tx.branch.create({
+    data: { code: 'DHN', name: 'Dhanmondi Branch', address: 'Road 7, Dhanmondi, Dhaka', phone: '01000000001' },
+  });
+  const uttara = await tx.branch.create({
+    data: { code: 'UTT', name: 'Uttara Branch', address: 'Sector 11, Uttara, Dhaka', phone: '01000000002' },
+  });
+
+  await addUser('admin@clinic.test', 'Demo Admin', 'ADMIN');
+  await addUser('reception.dhanmondi@clinic.test', 'Demo Reception Dhanmondi', 'RECEPTIONIST', dhanmondi.id);
+  await addUser('reception.uttara@clinic.test', 'Demo Reception Uttara', 'RECEPTIONIST', uttara.id);
+  const labTech = await addUser('lab.dhanmondi@clinic.test', 'Demo Lab Dhanmondi', 'LAB_TECHNICIAN', dhanmondi.id);
+  await addUser('lab.uttara@clinic.test', 'Demo Lab Uttara', 'LAB_TECHNICIAN', uttara.id);
+
+  const doctors = [];
+  for (const [email, name, speciality, qualifications] of [
+    ['doctor.rahman@clinic.test', 'Dr. Demo Rahman', 'Medicine', 'MBBS, FCPS (Medicine)'],
+    ['doctor.sultana@clinic.test', 'Dr. Demo Sultana', 'Cardiology', 'MBBS, MD (Cardiology)'],
+    ['doctor.karim@clinic.test', 'Dr. Demo Karim', 'Paediatrics', 'MBBS, DCH'],
+  ]) {
+    const user = await addUser(email, name, 'DOCTOR');
+    doctors.push(await tx.doctor.create({ data: { userId: user.id, speciality, qualifications } }));
+  }
+
+  const patients = [];
+  for (const [index, name] of ['Ayesha', 'Babul', 'Chitra', 'Dipu', 'Esha', 'Farid'].entries()) {
+    // The last two are walk-ins without a login.
+    const user = index < 4 ? await addUser(`patient${index + 1}@clinic.test`, `Demo ${name}`, 'PATIENT') : null;
+    patients.push(
+      await tx.patient.create({
+        data: {
+          userId: user?.id,
+          fullName: `Demo ${name}`,
+          phone: `0100000010${index + 1}`,
+          dateOfBirth: new Date(Date.UTC(1980 + index * 4, index, 10)),
+          gender: index % 2 === 0 ? 'FEMALE' : 'MALE',
+        },
+      }),
+    );
+  }
+
+  // Every doctor works mornings in one branch and evenings in the other for 7 days.
+  let tomorrowMorning;
+  for (let day = 0; day < 7; day += 1) {
+    for (const [index, doctor] of doctors.entries()) {
+      const [first, second] = index % 2 === 0 ? [dhanmondi, uttara] : [uttara, dhanmondi];
+      const base = { doctorId: doctor.id, slotMinutes: 15 };
+      const morning = await tx.doctorSession.create({
+        data: { ...base, branchId: first.id, startsAt: dhakaTime(day, 10), endsAt: dhakaTime(day, 13) },
+      });
+      await tx.doctorSession.create({
+        data: { ...base, branchId: second.id, startsAt: dhakaTime(day, 17), endsAt: dhakaTime(day, 20) },
+      });
+      if (day === 1 && index === 0) tomorrowMorning = morning;
+    }
+  }
+
+  for (const [index, patient] of patients.slice(0, 4).entries()) {
+    await tx.appointment.create({
+      data: { sessionId: tomorrowMorning.id, patientId: patient.id, slotNumber: index + 1 },
+    });
+  }
+
+  // One lab order at each stage.
+  const approver = await tx.user.findUniqueOrThrow({ where: { email: 'doctor.rahman@clinic.test' } });
+  const base = { branchId: dhanmondi.id, orderedByDoctorId: doctors[0].id };
+  const withResult = { result: 'Fictional result: within the normal range.', resultEnteredById: labTech.id };
+  await tx.labOrder.createMany({
+    data: [
+      { ...base, patientId: patients[0].id, testName: 'Complete Blood Count', status: 'RELEASED', ...withResult, approvedById: approver.id, releasedAt: new Date() },
+      { ...base, patientId: patients[0].id, testName: 'Lipid Profile', status: 'AWAITING_APPROVAL', ...withResult },
+      { ...base, patientId: patients[1].id, testName: 'Blood Glucose', status: 'TESTING' },
+      { ...base, patientId: patients[2].id, testName: 'Thyroid Profile', status: 'SAMPLE_COLLECTED' },
+      { ...base, patientId: patients[3].id, testName: 'Urine Routine', status: 'ORDERED' },
+    ],
+  });
+
+  await tx.auditLog.create({
+    data: { action: 'DEMO_DATA_CREATED', entityType: 'Branch', entityId: dhanmondi.id, reason: 'Initial demo data' },
+  });
+}
+
+try {
+  if (!password) throw new Error('Set SEED_PASSWORD in .env first. See .env.example.');
+  if ((await prisma.user.count()) > 0) {
+    console.log('The database already has data, so nothing was added.');
+  } else {
+    const passwordHash = await bcrypt.hash(password, 12);
+    // One transaction: a failure halfway leaves no partial data.
+    await prisma.$transaction((tx) => seed(tx, passwordHash), { timeout: 60_000 });
+    console.log('Demo data added.');
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}
