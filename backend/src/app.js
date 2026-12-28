@@ -11,6 +11,7 @@ import { appointmentRoutes } from './modules/appointments/appointments.routes.js
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { labOrderRoutes } from './modules/lab-orders/lab-orders.routes.js';
 import { patientRoutes } from './modules/patients/patients.routes.js';
+import { queueRoutes } from './modules/queue/queue.routes.js';
 import { sessionRoutes } from './modules/sessions/sessions.routes.js';
 
 export function createApp() {
@@ -39,6 +40,7 @@ export function createApp() {
   // Everything below needs a login.
   app.use('/api/appointments', requireLogin, appointmentRoutes);
   app.use('/api/patients', requireLogin, patientRoutes);
+  app.use('/api/queue', requireLogin, queueRoutes);
   app.use('/api/lab-orders', requireLogin, labOrderRoutes);
 
   app.use(unknownRoute);

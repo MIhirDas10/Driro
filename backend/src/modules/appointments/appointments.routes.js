@@ -4,6 +4,7 @@ import { AppError } from '../../lib/errors.js';
 import { idParams } from '../../lib/schemas.js';
 import { requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { checkIn } from '../queue/queue.service.js';
 import { bookAppointment, cancelAppointment, listAppointments } from './appointments.service.js';
 
 const bookBody = z.object({
@@ -43,5 +44,14 @@ appointmentRoutes.post(
       });
     }
     res.json({ appointment: await cancelAppointment(req.user, req.valid.params.id, reason) });
+  },
+);
+
+appointmentRoutes.post(
+  '/:id/check-in',
+  requireRole('RECEPTIONIST'),
+  validate('params', idParams),
+  async (req, res) => {
+    res.json({ queue: await checkIn(req.user, req.valid.params.id) });
   },
 );

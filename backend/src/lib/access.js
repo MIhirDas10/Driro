@@ -59,6 +59,26 @@ export function appointmentScope(user) {
   }
 }
 
+// Whose queue a user may open. Patients need an active booking in it.
+export function sessionScope(user) {
+  switch (user.role) {
+    case 'ADMIN':
+      return {};
+    case 'RECEPTIONIST':
+      return { branchId: user.branchId };
+    case 'DOCTOR':
+      return { doctor: { userId: user.id } };
+    case 'PATIENT':
+      return {
+        appointments: {
+          some: { patient: { userId: user.id }, status: { not: 'CANCELLED' } },
+        },
+      };
+    default:
+      return NOTHING;
+  }
+}
+
 // Reception and admin follow progress but never see the medical result.
 // Patients see it only after it has been approved and released.
 export function canSeeResult(user, order) {

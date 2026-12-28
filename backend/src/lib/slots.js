@@ -23,6 +23,10 @@ export function freeSlots(session, takenNumbers, now = new Date()) {
   return free;
 }
 
+// Today's date in Dhaka, or the Dhaka date of the given moment.
+export const dhakaDate = (moment = new Date()) =>
+  new Date(+moment + 6 * 60 * MINUTE).toISOString().slice(0, 10);
+
 // The start and end of a calendar day in Dhaka (UTC+6 all year).
 export function dhakaDay(date) {
   const start = new Date(`${date}T00:00:00+06:00`);

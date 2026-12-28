@@ -3,6 +3,7 @@ import { writeAudit } from '../../lib/audit.js';
 import { prisma } from '../../lib/db.js';
 import { AppError, forbidden, isUniqueViolation, notFound } from '../../lib/errors.js';
 import { BOOKABLE_STATUSES, countSlots, freeSlots, slotTimes } from '../../lib/slots.js';
+import { announceQueueChange } from '../queue/queue.events.js';
 
 const MAX_UPCOMING = 5; // stops one account from holding many slots
 
@@ -66,7 +67,11 @@ function choosePatientId(user, requestedId) {
 export async function bookAppointment(user, { sessionId, slotNumber, patientId: requestedId }) {
   const patientId = choosePatientId(user, requestedId);
   try {
-    return await prisma.$transaction((tx) => book(tx, user, { sessionId, slotNumber, patientId }));
+    const result = await prisma.$transaction((tx) =>
+      book(tx, user, { sessionId, slotNumber, patientId }),
+    );
+    if (result.created) announceQueueChange(sessionId);
+    return result;
   } catch (error) {
     // The unique index decided the race: someone else got this slot first.
     if (isUniqueViolation(error)) throw await slotTaken(sessionId);
@@ -205,7 +210,7 @@ export async function listAppointments(user, { sessionId }) {
 }
 
 export async function cancelAppointment(user, id, reason) {
-  return prisma.$transaction(async (tx) => {
+  const cancelled = await prisma.$transaction(async (tx) => {
     const appointment = await tx.appointment.findFirst({
       where: { AND: [{ id }, appointmentScope(user)] },
       include,
@@ -253,4 +258,6 @@ export async function cancelAppointment(user, id, reason) {
     }
     return toAppointment({ ...appointment, status: 'CANCELLED', version: appointment.version + 1 });
   });
+  announceQueueChange(cancelled.sessionId);
+  return cancelled;
 }
