@@ -8,6 +8,7 @@ All people and medical data in this project are fictional.
 
 - **Free slots:** anyone can check a doctor's availability before travelling.
 - **Safe booking:** a database constraint guarantees that a slot has at most one active booking, even when many patients request it at once. Repeated requests return the first booking.
+- **Live queue:** patients see the serial being served, how many people are ahead and an estimated time. Screens update without refreshing and recover after a lost connection.
 - **Role-based access:** five roles, checked on the server. Staff are limited to their own branch where it matters.
 - **Private results:** patients see a lab result only after it has been approved and released.
 - **Accountability:** changes are written to an append-only audit log in the same transaction.
@@ -70,8 +71,8 @@ backend/
   prisma/       Schema, migrations and demo data
   scripts/      Local PostgreSQL server
   src/
-    lib/        Access rules, audit log, slots and shared helpers
+    lib/        Access, slot and queue rules, audit log and shared helpers
     middleware/ Login, validation and error handling
     modules/    One folder per feature, with its routes and service
-  tests/        Database, access and booking tests
+  tests/        Database, access, booking and queue tests
 ```
