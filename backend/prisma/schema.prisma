@@ -50,6 +50,7 @@ enum LabOrderStatus {
 
 enum NotificationType {
   APPOINTMENT_BOOKED
+  APPOINTMENT_CANCELLED
   SESSION_CANCELLED
   REPORT_RELEASED
 }
@@ -87,9 +88,24 @@ model User {
   auditLogs      AuditLog[]
   resultsEntered LabOrder[]     @relation("ResultEnteredBy")
   approvals      LabOrder[]     @relation("ApprovedBy")
+  loginSessions  LoginSession[]
 
   @@index([branchId])
   @@map("users")
+}
+
+// Only a hash of the cookie is stored, so a leaked database cannot be used to log in.
+model LoginSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("login_sessions")
 }
 
 // One record per person, shared by every branch.
