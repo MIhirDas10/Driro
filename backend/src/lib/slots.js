@@ -1,0 +1,30 @@
+// A session is cut into equal slots. The slot number is also the patient's serial.
+
+const MINUTE = 60_000;
+export const BOOKABLE_STATUSES = ['OPEN', 'RUNNING'];
+
+export const countSlots = ({ startsAt, endsAt, slotMinutes }) =>
+  Math.floor((endsAt - startsAt) / (slotMinutes * MINUTE));
+
+export function slotTimes({ startsAt, slotMinutes }, slotNumber) {
+  const start = new Date(+startsAt + (slotNumber - 1) * slotMinutes * MINUTE);
+  return { startsAt: start, endsAt: new Date(+start + slotMinutes * MINUTE) };
+}
+
+// Slots that nobody holds and that have not started yet.
+export function freeSlots(session, takenNumbers, now = new Date()) {
+  if (!BOOKABLE_STATUSES.includes(session.status)) return [];
+  const taken = new Set(takenNumbers);
+  const free = [];
+  for (let slotNumber = 1; slotNumber <= countSlots(session); slotNumber += 1) {
+    const times = slotTimes(session, slotNumber);
+    if (!taken.has(slotNumber) && times.startsAt > now) free.push({ slotNumber, ...times });
+  }
+  return free;
+}
+
+// The start and end of a calendar day in Dhaka (UTC+6 all year).
+export function dhakaDay(date) {
+  const start = new Date(`${date}T00:00:00+06:00`);
+  return { start, end: new Date(+start + 24 * 60 * MINUTE) };
+}
