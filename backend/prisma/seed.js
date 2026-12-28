@@ -17,16 +17,36 @@ async function seed(tx, passwordHash) {
     tx.user.create({ data: { email, fullName, role, branchId, passwordHash } });
 
   const dhanmondi = await tx.branch.create({
-    data: { code: 'DHN', name: 'Dhanmondi Branch', address: 'Road 7, Dhanmondi, Dhaka', phone: '01000000001' },
+    data: {
+      code: 'DHN',
+      name: 'Dhanmondi Branch',
+      address: 'Road 7, Dhanmondi, Dhaka',
+      phone: '01000000001',
+    },
   });
   const uttara = await tx.branch.create({
-    data: { code: 'UTT', name: 'Uttara Branch', address: 'Sector 11, Uttara, Dhaka', phone: '01000000002' },
+    data: {
+      code: 'UTT',
+      name: 'Uttara Branch',
+      address: 'Sector 11, Uttara, Dhaka',
+      phone: '01000000002',
+    },
   });
 
   await addUser('admin@clinic.test', 'Demo Admin', 'ADMIN');
-  await addUser('reception.dhanmondi@clinic.test', 'Demo Reception Dhanmondi', 'RECEPTIONIST', dhanmondi.id);
+  await addUser(
+    'reception.dhanmondi@clinic.test',
+    'Demo Reception Dhanmondi',
+    'RECEPTIONIST',
+    dhanmondi.id,
+  );
   await addUser('reception.uttara@clinic.test', 'Demo Reception Uttara', 'RECEPTIONIST', uttara.id);
-  const labTech = await addUser('lab.dhanmondi@clinic.test', 'Demo Lab Dhanmondi', 'LAB_TECHNICIAN', dhanmondi.id);
+  const labTech = await addUser(
+    'lab.dhanmondi@clinic.test',
+    'Demo Lab Dhanmondi',
+    'LAB_TECHNICIAN',
+    dhanmondi.id,
+  );
   await addUser('lab.uttara@clinic.test', 'Demo Lab Uttara', 'LAB_TECHNICIAN', uttara.id);
 
   const doctors = [];
@@ -42,7 +62,10 @@ async function seed(tx, passwordHash) {
   const patients = [];
   for (const [index, name] of ['Ayesha', 'Babul', 'Chitra', 'Dipu', 'Esha', 'Farid'].entries()) {
     // The last two are walk-ins without a login.
-    const user = index < 4 ? await addUser(`patient${index + 1}@clinic.test`, `Demo ${name}`, 'PATIENT') : null;
+    const user =
+      index < 4
+        ? await addUser(`patient${index + 1}@clinic.test`, `Demo ${name}`, 'PATIENT')
+        : null;
     patients.push(
       await tx.patient.create({
         data: {
@@ -63,10 +86,20 @@ async function seed(tx, passwordHash) {
       const [first, second] = index % 2 === 0 ? [dhanmondi, uttara] : [uttara, dhanmondi];
       const base = { doctorId: doctor.id, slotMinutes: 15 };
       const morning = await tx.doctorSession.create({
-        data: { ...base, branchId: first.id, startsAt: dhakaTime(day, 10), endsAt: dhakaTime(day, 13) },
+        data: {
+          ...base,
+          branchId: first.id,
+          startsAt: dhakaTime(day, 10),
+          endsAt: dhakaTime(day, 13),
+        },
       });
       await tx.doctorSession.create({
-        data: { ...base, branchId: second.id, startsAt: dhakaTime(day, 17), endsAt: dhakaTime(day, 20) },
+        data: {
+          ...base,
+          branchId: second.id,
+          startsAt: dhakaTime(day, 17),
+          endsAt: dhakaTime(day, 20),
+        },
       });
       if (day === 1 && index === 0) tomorrowMorning = morning;
     }
@@ -79,21 +112,50 @@ async function seed(tx, passwordHash) {
   }
 
   // One lab order at each stage.
-  const approver = await tx.user.findUniqueOrThrow({ where: { email: 'doctor.rahman@clinic.test' } });
+  const approver = await tx.user.findUniqueOrThrow({
+    where: { email: 'doctor.rahman@clinic.test' },
+  });
   const base = { branchId: dhanmondi.id, orderedByDoctorId: doctors[0].id };
-  const withResult = { result: 'Fictional result: within the normal range.', resultEnteredById: labTech.id };
+  const withResult = {
+    result: 'Fictional result: within the normal range.',
+    resultEnteredById: labTech.id,
+  };
   await tx.labOrder.createMany({
     data: [
-      { ...base, patientId: patients[0].id, testName: 'Complete Blood Count', status: 'RELEASED', ...withResult, approvedById: approver.id, releasedAt: new Date() },
-      { ...base, patientId: patients[0].id, testName: 'Lipid Profile', status: 'AWAITING_APPROVAL', ...withResult },
+      {
+        ...base,
+        patientId: patients[0].id,
+        testName: 'Complete Blood Count',
+        status: 'RELEASED',
+        ...withResult,
+        approvedById: approver.id,
+        releasedAt: new Date(),
+      },
+      {
+        ...base,
+        patientId: patients[0].id,
+        testName: 'Lipid Profile',
+        status: 'AWAITING_APPROVAL',
+        ...withResult,
+      },
       { ...base, patientId: patients[1].id, testName: 'Blood Glucose', status: 'TESTING' },
-      { ...base, patientId: patients[2].id, testName: 'Thyroid Profile', status: 'SAMPLE_COLLECTED' },
+      {
+        ...base,
+        patientId: patients[2].id,
+        testName: 'Thyroid Profile',
+        status: 'SAMPLE_COLLECTED',
+      },
       { ...base, patientId: patients[3].id, testName: 'Urine Routine', status: 'ORDERED' },
     ],
   });
 
   await tx.auditLog.create({
-    data: { action: 'DEMO_DATA_CREATED', entityType: 'Branch', entityId: dhanmondi.id, reason: 'Initial demo data' },
+    data: {
+      action: 'DEMO_DATA_CREATED',
+      entityType: 'Branch',
+      entityId: dhanmondi.id,
+      reason: 'Initial demo data',
+    },
   });
 }
 
