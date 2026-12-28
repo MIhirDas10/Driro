@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
+import { Avatar } from '../components/Avatar.jsx';
 import { Empty, ErrorNotice, Loading } from '../components/Feedback.jsx';
 import { Field } from '../components/Field.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
@@ -78,11 +79,14 @@ export function PatientsPage() {
           <ul className="rows">
             {(data ?? []).map((patient) => (
               <li key={patient.id} className="row">
-                <div className="row-main">
-                  <h3>{patient.fullName}</h3>
-                  <p>
-                    {patient.patientNumber}, {patient.phone}
-                  </p>
+                <div className="row-main person">
+                  <Avatar name={patient.fullName} />
+                  <div>
+                    <h3>{patient.fullName}</h3>
+                    <p>
+                      {patient.patientNumber}, {patient.phone}
+                    </p>
+                  </div>
                 </div>
                 <p className="small">{patient.hasLogin ? 'Has an account' : 'Walk-in'}</p>
               </li>

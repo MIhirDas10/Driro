@@ -67,6 +67,18 @@ describe('free slots', () => {
     expect(ids).not.toContain(cancelled.id);
   });
 
+  it('show the next free time, and none when every slot is taken', async () => {
+    const { patient } = await addPatient();
+    await book(receptionAgent, 1, { patientId: patient.id }).expect(201);
+    const { body } = await request(app).get(`/api/sessions/${session.id}`).expect(200);
+    expect(body.session.nextFreeAt).toBe(body.session.freeSlots[0].startsAt);
+    expect(body.session.freeSlots[0].slotNumber).toBe(2);
+
+    const over = await addSession({ startsIn: -3 * HOUR, status: 'RUNNING' });
+    const full = await request(app).get(`/api/sessions/${over.id}`).expect(200);
+    expect(full.body.session).toMatchObject({ freeSlotCount: 0, nextFreeAt: null });
+  });
+
   it('use the Dhaka calendar day when filtering by date', async () => {
     const other = await addBranch();
     // 1:00 AM on 2 January in Dhaka is still 1 January in UTC.

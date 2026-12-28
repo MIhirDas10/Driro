@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { operations } from '../src/docs/operations.js';
 import { prisma } from '../src/lib/db.js';
 import {
   addBranch,
@@ -123,6 +124,31 @@ describe('login', () => {
       .set('Origin', 'https://other-site.example')
       .send({ email: admin.email, password: PASSWORD })
       .expect(403);
+  });
+});
+
+describe('a visitor without an account', () => {
+  const PUBLIC = [
+    'GET /api/branches',
+    'GET /api/health',
+    'GET /api/sessions',
+    'GET /api/sessions/{id}',
+    'POST /api/auth/login',
+    'POST /api/auth/logout',
+    'POST /api/auth/register',
+  ];
+
+  // docs.test.js makes sure that this list of endpoints is complete.
+  it('is asked to log in everywhere except on the public pages', async () => {
+    const open = [];
+    for (const key of Object.keys(operations)) {
+      const [method, template] = key.split(' ');
+      const path = template.replace(/\{\w+\}/g, randomUUID());
+      const { status } = await request(app)[method.toLowerCase()](path);
+      if (status !== 401) open.push(key);
+    }
+    // Logging in without details is refused as well, but because of the missing details.
+    expect(open.sort()).toEqual(PUBLIC);
   });
 });
 

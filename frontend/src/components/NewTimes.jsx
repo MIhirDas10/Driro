@@ -27,7 +27,7 @@ export function NewTimes({ appointmentId, patientId }) {
   if (offers.isPending) return <Loading label="Looking for new times" />;
   if (!offers.data) return <ErrorNotice error={offers.error} onRetry={offers.refetch} />;
   return (
-    <div className="offers">
+    <div>
       <ErrorNotice error={move.error} />
       {offers.data.length === 0 && (
         <Empty title="No similar session in the next two weeks">

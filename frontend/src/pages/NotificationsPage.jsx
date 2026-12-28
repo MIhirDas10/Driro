@@ -1,10 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Empty, ErrorNotice, Loading } from '../components/Feedback.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
-import { post } from '../lib/api.js';
 import { formatDate, formatTime } from '../lib/format.js';
-import { useNotifications } from '../lib/inbox.js';
+import { useMarkRead, useNotifications } from '../lib/inbox.js';
 
 const LINKS = {
   SESSION_CANCELLED: ['/appointments', 'Choose a new time'],
@@ -12,13 +10,9 @@ const LINKS = {
 };
 
 export function NotificationsPage() {
-  const queryClient = useQueryClient();
   const { data, isPending, error, refetch } = useNotifications();
   const unread = (data?.notifications ?? []).filter((item) => !item.readAt);
-  const markRead = useMutation({
-    mutationFn: () => post('/notifications/read', { ids: unread.map((item) => item.id) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-  });
+  const markRead = useMarkRead();
 
   return (
     <>
@@ -30,7 +24,7 @@ export function NotificationsPage() {
               type="button"
               className="button"
               disabled={markRead.isPending}
-              onClick={() => markRead.mutate()}
+              onClick={() => markRead.mutate(unread)}
             >
               Mark all as read
             </button>

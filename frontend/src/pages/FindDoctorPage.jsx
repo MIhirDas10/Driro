@@ -1,18 +1,100 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { CalendarCheck, FileText, Smartphone } from 'lucide-react';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router';
+import { AccountBenefits } from '../components/AccountBenefits.jsx';
+import { DoctorCard } from '../components/DoctorCard.jsx';
+import { DoctorFinder } from '../components/DoctorFinder.jsx';
 import { Empty, ErrorNotice, Loading } from '../components/Feedback.jsx';
-import { Field } from '../components/Field.jsx';
+import { Hero } from '../components/Hero.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
 import { api, withQuery } from '../lib/api.js';
-import { dayParts, dhakaDate, formatRange, plural } from '../lib/format.js';
+import { useMe } from '../lib/auth.js';
+import { dayParts, dhakaDate, plural } from '../lib/format.js';
 
 const DAYS = 14;
 
+function DayPicker({ date, onChange }) {
+  return (
+    <div className="days" role="group" aria-label="Choose a day">
+      {Array.from({ length: DAYS }, (_, index) => dhakaDate(new Date(), index)).map((day) => {
+        const parts = dayParts(day);
+        return (
+          <button
+            key={day}
+            type="button"
+            className="day"
+            aria-pressed={day === date}
+            aria-label={parts.full}
+            onClick={() => onChange(day)}
+          >
+            <span>{parts.weekday}</span>
+            <strong>{parts.day}</strong>
+            <span>{parts.month}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// One entry per doctor, even when they work at two branches on the same day.
+// Whoever can see a patient soonest comes first.
+function groupByDoctor(sessions) {
+  const doctors = new Map();
+  for (const session of sessions) {
+    const entry = doctors.get(session.doctor.id) ?? { doctor: session.doctor, sessions: [] };
+    entry.sessions.push(session);
+    doctors.set(session.doctor.id, entry);
+  }
+  const soonest = ({ sessions: own }) =>
+    Math.min(
+      ...own.map(({ nextFreeAt }) =>
+        nextFreeAt ? Date.parse(nextFreeAt) : Number.MAX_SAFE_INTEGER,
+      ),
+    );
+  return [...doctors.values()].sort((x, y) => soonest(x) - soonest(y));
+}
+
+function HowItWorks() {
+  return (
+    <section className="steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">How a visit works</h2>
+      <ol>
+        <li>
+          <CalendarCheck size={28} aria-hidden="true" />
+          <h3>Book your serial</h3>
+          <p>The time you choose is yours. Nobody else can book the same slot.</p>
+        </li>
+        <li>
+          <Smartphone size={28} aria-hidden="true" />
+          <h3>Follow the queue</h3>
+          <p>See who is being served and when to come back to the waiting room.</p>
+        </li>
+        <li>
+          <FileText size={28} aria-hidden="true" />
+          <h3>Get your report online</h3>
+          <p>You are notified as soon as your doctor has approved the result.</p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
 export function FindDoctorPage() {
+  const { data: user, isSuccess: isUserKnown } = useMe();
+  const isStaff = Boolean(user) && user.role !== 'PATIENT';
   const [params, setParams] = useSearchParams();
   const date = params.get('date') ?? dhakaDate();
-  const branchId = params.get('branch') ?? '';
-  const speciality = params.get('speciality') ?? '';
+  const filters = {
+    name: params.get('name') ?? '',
+    speciality: params.get('speciality') ?? '',
+    branch: params.get('branch') ?? '',
+  };
+
+  useEffect(() => {
+    document.title = 'Find a doctor | Driro';
+  }, []);
 
   const setFilter = (name, value) =>
     setParams(
@@ -22,7 +104,7 @@ export function FindDoctorPage() {
         else next.delete(name);
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
 
   const { data: branches = [] } = useQuery({
@@ -37,100 +119,64 @@ export function FindDoctorPage() {
   });
 
   const all = sessions.data ?? [];
-  const specialities = [...new Set(all.map((session) => session.doctor.speciality))].sort();
+  // The chosen speciality stays in the list, even on a day without such a doctor.
+  const specialities = [
+    ...new Set([...all.map((session) => session.doctor.speciality), filters.speciality]),
+  ]
+    .filter(Boolean)
+    .sort();
+  const name = filters.name.trim().toLowerCase();
   const shown = all.filter(
-    (session) =>
-      (!branchId || session.branch.id === branchId) &&
-      (!speciality || session.doctor.speciality === speciality),
+    ({ branch, doctor }) =>
+      (!filters.branch || branch.id === filters.branch) &&
+      (!filters.speciality || doctor.speciality === filters.speciality) &&
+      doctor.fullName.toLowerCase().includes(name),
   );
+  const doctors = groupByDoctor(shown);
 
   return (
     <>
-      <PageHeader title="Find a doctor">
-        <p>See who is available before you travel. Your slot number is your serial.</p>
-      </PageHeader>
-
-      <div className="days" role="group" aria-label="Choose a day">
-        {Array.from({ length: DAYS }, (_, index) => dhakaDate(new Date(), index)).map((day) => {
-          const parts = dayParts(day);
-          return (
-            <button
-              key={day}
-              type="button"
-              className="day"
-              aria-pressed={day === date}
-              aria-label={parts.full}
-              onClick={() => setFilter('date', day)}
-            >
-              <span>{parts.weekday}</span>
-              <strong>{parts.day}</strong>
-              <span>{parts.month}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="filters">
-        <Field
-          label="Branch"
-          as="select"
-          value={branchId}
-          onChange={(event) => setFilter('branch', event.target.value)}
-        >
-          <option value="">All branches</option>
-          {branches.map((branch) => (
-            <option key={branch.id} value={branch.id}>
-              {branch.name}
-            </option>
-          ))}
-        </Field>
-        <Field
-          label="Speciality"
-          as="select"
-          value={speciality}
-          onChange={(event) => setFilter('speciality', event.target.value)}
-        >
-          <option value="">All specialities</option>
-          {(speciality && !specialities.includes(speciality)
-            ? [...specialities, speciality]
-            : specialities
-          ).map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </Field>
-      </div>
-
-      {sessions.isPending && <Loading label="Finding doctors" />}
-      <ErrorNotice error={sessions.error} onRetry={sessions.refetch} />
-      {sessions.isSuccess && shown.length === 0 && (
-        <Empty title="No doctors match this day">
-          <p>Choose another day, branch or speciality.</p>
-        </Empty>
+      {isStaff ? (
+        <PageHeader title="Find a doctor">
+          <p>Choose a session to see its free slots.</p>
+        </PageHeader>
+      ) : (
+        <Hero />
       )}
+      <DoctorFinder
+        filters={filters}
+        branches={branches}
+        specialities={specialities}
+        onChange={setFilter}
+        isPlain={isStaff}
+      />
 
-      <ul className="rows">
-        {shown.map((session) => (
-          <li key={session.id} className="row">
-            <div className="row-main">
-              <h2>{session.doctor.fullName}</h2>
-              <p>
-                {session.doctor.speciality}, {session.doctor.qualifications}
-              </p>
-            </div>
-            <div className="row-side">
-              <p className="row-time">{formatRange(session.startsAt, session.endsAt)}</p>
-              <p>{session.branch.name}</p>
-            </div>
-            {session.freeSlotCount > 0 ? (
-              <Link to={`/sessions/${session.id}`} className="button button-primary">
-                {plural(session.freeSlotCount, 'free slot')}
-              </Link>
-            ) : (
-              <span className="full">Fully booked</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <section id="doctors" aria-labelledby="doctors-title">
+        <div className="section-head">
+          <h2 id="doctors-title" className="section-title">
+            {date === dhakaDate() ? 'Doctors available today' : `Doctors on ${dayParts(date).full}`}
+          </h2>
+          {shown.length > 0 && (
+            <p className="small">{plural(doctors.length, 'doctor')}, soonest free time first</p>
+          )}
+        </div>
+        <DayPicker date={date} onChange={(day) => setFilter('date', day)} />
+
+        {sessions.isPending && <Loading label="Finding doctors" />}
+        <ErrorNotice error={sessions.error} onRetry={sessions.refetch} />
+        {sessions.isSuccess && shown.length === 0 && (
+          <Empty title="No doctors match this day">
+            <p>Choose another day, branch or speciality.</p>
+          </Empty>
+        )}
+        <ul className="doctor-grid">
+          {doctors.map((entry) => (
+            <DoctorCard key={entry.doctor.id} doctor={entry.doctor} sessions={entry.sessions} />
+          ))}
+        </ul>
+      </section>
+      {!isStaff && <HowItWorks />}
+      {isUserKnown && !user && <AccountBenefits />}
     </>
   );
 }

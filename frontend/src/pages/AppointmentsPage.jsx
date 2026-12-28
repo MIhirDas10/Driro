@@ -1,114 +1,129 @@
 import { useQuery } from '@tanstack/react-query';
+import { CircleAlert, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { CancelAppointment } from '../components/CancelAppointment.jsx';
+import { Avatar } from '../components/Avatar.jsx';
 import { Empty, ErrorNotice, Loading, Status } from '../components/Feedback.jsx';
 import { NewTimes } from '../components/NewTimes.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
+import { RecentMessages } from '../components/RecentMessages.jsx';
+import { VisitCard } from '../components/VisitCard.jsx';
 import { api } from '../lib/api.js';
-import { dhakaDate, formatDate, formatTime, serial } from '../lib/format.js';
+import { dhakaDate, formatDate, formatTime } from '../lib/format.js';
 
 const ACTIVE = ['BOOKED', 'CHECKED_IN', 'IN_CONSULTATION'];
-const isUpcoming = ({ status, startsAt }) =>
-  ACTIVE.includes(status) && dhakaDate(startsAt) >= dhakaDate();
+const groupOf = ({ status, startsAt, needsNewTime }) => {
+  if (needsNewTime) return 'displaced';
+  if (status === 'CANCELLED') return 'cancelled';
+  return ACTIVE.includes(status) && dhakaDate(startsAt) >= dhakaDate() ? 'upcoming' : 'past';
+};
 
-// Looks like the paper serial slip people already know.
-function SerialSlip({ appointment }) {
-  const { id, status, startsAt, doctor, branch, sessionId } = appointment;
-  const isToday = dhakaDate(startsAt) === dhakaDate();
+const TABS = [
+  ['upcoming', 'Upcoming', 'Nothing booked yet'],
+  ['past', 'Past', 'No past visits'],
+  ['cancelled', 'Cancelled', 'No cancelled visits'],
+];
+
+function DisplacedVisit({ appointment }) {
+  const { id, doctor, startsAt, cancelReason } = appointment;
   return (
-    <li className="slip">
-      <div className="slip-serial">
-        <span>Serial</span>
-        <strong>{serial(appointment.serial)}</strong>
-      </div>
-      <div className="slip-body">
-        <Status value={status} label={status === 'BOOKED' ? 'Booked' : undefined} />
-        <h3>{doctor.fullName}</h3>
-        <p>
-          {formatDate(startsAt)}, <strong>{formatTime(startsAt)}</strong>
-        </p>
-        <p>{branch.name}</p>
-        <div className="slip-actions">
-          {isToday && (
-            <Link to={`/queue/${sessionId}`} className="button button-small button-primary">
-              Follow the queue
-            </Link>
-          )}
-          {status === 'BOOKED' && <CancelAppointment id={id} serialNumber={appointment.serial} />}
+    <section className="panel displaced">
+      <div className="displaced-head">
+        <CircleAlert size={24} aria-hidden="true" />
+        <div>
+          <h2>{doctor.fullName} is not available. Choose a new time.</h2>
+          <p>
+            Your visit on {formatDate(startsAt)} at {formatTime(startsAt)} is cancelled. Reason:{' '}
+            {cancelReason}
+          </p>
         </div>
       </div>
+      <NewTimes appointmentId={id} />
+    </section>
+  );
+}
+
+function EarlierVisit({ appointment }) {
+  const { doctor, branch, startsAt, status } = appointment;
+  return (
+    <li className="row">
+      <div className="row-main person">
+        <Avatar name={doctor.fullName} />
+        <div>
+          <h2>{doctor.fullName}</h2>
+          <p>
+            {formatDate(startsAt)}, {formatTime(startsAt)}, {branch.name}
+          </p>
+        </div>
+      </div>
+      <Status value={status} label={status === 'BOOKED' ? 'Not attended' : undefined} />
     </li>
   );
 }
 
 export function AppointmentsPage() {
+  const [tab, setTab] = useState('upcoming');
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['appointments'],
     queryFn: async () => (await api('/appointments')).appointments,
     refetchInterval: 60_000,
   });
-  const upcoming = (data ?? [])
-    .filter(isUpcoming)
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const displaced = (data ?? []).filter((appointment) => appointment.needsNewTime);
-  const past = (data ?? []).filter(
-    (appointment) => !isUpcoming(appointment) && !appointment.needsNewTime,
-  );
+  const inGroup = (name) => (data ?? []).filter((appointment) => groupOf(appointment) === name);
+  const upcoming = inGroup('upcoming').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const shown = tab === 'upcoming' ? upcoming : inGroup(tab);
+  const emptyTitle = TABS.find(([name]) => name === tab)[2];
 
   return (
     <>
       <PageHeader
         title="My appointments"
         actions={
-          <Link to="/" className="button button-primary">
-            Book an appointment
+          <Link to="/" className="button">
+            <Plus size={19} aria-hidden="true" />
+            Book appointment
           </Link>
         }
       />
-      {isPending && <Loading />}
       <ErrorNotice error={error} onRetry={refetch} />
-      {displaced.map((appointment) => (
-        <section key={appointment.id} className="panel displaced">
-          <h2>{appointment.doctor.fullName} is not available. Choose a new time.</h2>
-          <p>
-            Your visit on {formatDate(appointment.startsAt)} at {formatTime(appointment.startsAt)}{' '}
-            is cancelled. Reason: {appointment.cancelReason}
-          </p>
-          <NewTimes appointmentId={appointment.id} />
-        </section>
+      {inGroup('displaced').map((appointment) => (
+        <DisplacedVisit key={appointment.id} appointment={appointment} />
       ))}
-      {data && upcoming.length === 0 && displaced.length === 0 && (
-        <Empty title="Nothing booked yet">
-          <p>Find a doctor and choose a time that suits you.</p>
-        </Empty>
-      )}
-      <ul className="slips">
-        {upcoming.map((appointment) => (
-          <SerialSlip key={appointment.id} appointment={appointment} />
-        ))}
-      </ul>
-      {past.length > 0 && (
-        <section>
-          <h2 className="section-title">Earlier</h2>
-          <ul className="rows">
-            {past.map((appointment) => (
-              <li key={appointment.id} className="row">
-                <div className="row-main">
-                  <h3>{appointment.doctor.fullName}</h3>
-                  <p>
-                    {formatDate(appointment.startsAt)}, {formatTime(appointment.startsAt)},{' '}
-                    {appointment.branch.name}
-                  </p>
-                </div>
-                <Status
-                  value={appointment.status}
-                  label={appointment.status === 'BOOKED' ? 'Not attended' : undefined}
-                />
-              </li>
+      <div className="with-aside">
+        <div>
+          <div className="tabs" role="group" aria-label="Show appointments">
+            {TABS.map(([name, label]) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={name === tab}
+                onClick={() => setTab(name)}
+              >
+                {label}
+              </button>
             ))}
-          </ul>
-        </section>
-      )}
+          </div>
+          {isPending && <Loading />}
+          {data && shown.length === 0 && (
+            <Empty title={emptyTitle}>
+              {tab === 'upcoming' && <p>Find a doctor and choose a time that suits you.</p>}
+            </Empty>
+          )}
+          {tab === 'upcoming' ? (
+            <ul className="visits">
+              {shown.map((appointment) => (
+                <VisitCard key={appointment.id} appointment={appointment} />
+              ))}
+            </ul>
+          ) : (
+            <ul className="rows">
+              {shown.map((appointment) => (
+                <EarlierVisit key={appointment.id} appointment={appointment} />
+              ))}
+            </ul>
+          )}
+        </div>
+        <RecentMessages />
+      </div>
     </>
   );
 }

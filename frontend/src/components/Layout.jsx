@@ -1,16 +1,18 @@
+import { Bell } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import logo from '../assets/logo.webp';
 import { slowRequests } from '../lib/api.js';
 import { useLogout, useMe } from '../lib/auth.js';
 import { ROLE_NAMES } from '../lib/format.js';
 import { useFollowUps, useNotifications } from '../lib/inbox.js';
+import { Avatar } from './Avatar.jsx';
 
 const LINKS = {
   PATIENT: [
     ['/', 'Find a doctor'],
     ['/appointments', 'My appointments'],
     ['/lab', 'My reports'],
-    ['/notifications', 'Notifications'],
   ],
   RECEPTIONIST: [
     ['/today', 'Sessions'],
@@ -37,10 +39,8 @@ export function Layout() {
   const { data: user, isPending } = useMe();
   const notifications = useNotifications(user?.role === 'PATIENT');
   const followUps = useFollowUps(['RECEPTIONIST', 'ADMIN'].includes(user?.role));
-  const badges = {
-    '/notifications': notifications.data?.unreadCount,
-    '/follow-ups': followUps.data?.length,
-  };
+  const unread = notifications.data?.unreadCount ?? 0;
+  const badges = { '/follow-ups': followUps.data?.length };
   const logout = useLogout();
   const navigate = useNavigate();
   const isSlow = useSyncExternalStore(slowRequests.subscribe, slowRequests.isSlow);
@@ -53,7 +53,7 @@ export function Layout() {
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand">
-            <img src="/favicon.svg" alt="" width="30" height="30" />
+            <img src={logo} alt="" width="48" height="40" />
             Driro
           </Link>
           {user && (
@@ -69,6 +69,14 @@ export function Layout() {
           <div className="account">
             {user && (
               <>
+                {user.role === 'PATIENT' && (
+                  <Link to="/notifications" className="icon-button">
+                    <Bell size={22} aria-hidden="true" />
+                    <span className="visually-hidden">Notifications</span>
+                    {unread > 0 && <span className="badge">{unread}</span>}
+                  </Link>
+                )}
+                <Avatar name={user.fullName} size="small" />
                 <span className="account-name">
                   {user.fullName}
                   <small>
@@ -78,7 +86,7 @@ export function Layout() {
                 </span>
                 <button
                   type="button"
-                  className="button button-small button-on-dark"
+                  className="button button-small"
                   disabled={logout.isPending}
                   onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
                 >
@@ -87,9 +95,14 @@ export function Layout() {
               </>
             )}
             {!user && !isPending && (
-              <Link to="/login" className="button button-small button-on-dark">
-                Log in
-              </Link>
+              <>
+                <Link to="/login" className="button button-small button-plain">
+                  Log in
+                </Link>
+                <Link to="/register" className="button button-small button-primary">
+                  Sign up
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -103,8 +116,10 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="footer">
-        <p>Driro is a demonstration. All people and medical data are fictional.</p>
-        <a href="/api/docs">API documentation</a>
+        <div className="footer-inner">
+          <p>Driro is a demonstration. All people and medical data are fictional.</p>
+          <a href="/api/docs">API documentation</a>
+        </div>
       </footer>
     </>
   );

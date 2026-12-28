@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
+import { Avatar } from '../components/Avatar.jsx';
 import { Empty, ErrorNotice, Loading, Status } from '../components/Feedback.jsx';
 import { Field } from '../components/Field.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
@@ -40,11 +41,14 @@ export function TodayPage() {
       <ul className="rows">
         {(data ?? []).map((session) => (
           <li key={session.id} className="row">
-            <div className="row-main">
-              <h2>{session.doctor.fullName}</h2>
-              <p>
-                {session.doctor.speciality}, {session.branch.name}
-              </p>
+            <div className="row-main person">
+              <Avatar name={session.doctor.fullName} />
+              <div>
+                <h2>{session.doctor.fullName}</h2>
+                <p>
+                  {session.doctor.speciality}, {session.branch.name}
+                </p>
+              </div>
             </div>
             <div className="row-side">
               <p className="row-time">{formatRange(session.startsAt, session.endsAt)}</p>
@@ -54,7 +58,7 @@ export function TodayPage() {
               </p>
             </div>
             <Status value={session.status} />
-            <Link to={`/queue/${session.id}`} className="button button-primary">
+            <Link to={`/queue/${session.id}`} className="button button-soft">
               Open queue
             </Link>
           </li>

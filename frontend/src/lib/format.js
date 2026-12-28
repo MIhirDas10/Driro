@@ -19,6 +19,8 @@ export const formatRange = (start, end) =>
 export const dhakaDate = (value = new Date(), addDays = 0) =>
   new Date(+new Date(value) + (6 + addDays * 24) * 3_600_000).toISOString().slice(0, 10);
 
+export const dhakaHour = (value) => new Date(+new Date(value) + 6 * 3_600_000).getUTCHours();
+
 export function dayParts(date) {
   const noon = new Date(`${date}T12:00:00+06:00`);
   return {
@@ -38,4 +40,12 @@ export const ROLE_NAMES = {
   DOCTOR: 'Doctor',
   LAB_TECHNICIAN: 'Laboratory',
   ADMIN: 'Admin',
+};
+
+// Plain words next to the medical name, for people who do not know the term.
+export const PLAIN_WORDS = {
+  Cardiology: 'Heart',
+  'General Practice': 'Everyday health',
+  Medicine: 'Adult illnesses',
+  Paediatrics: 'Children',
 };

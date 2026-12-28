@@ -7,6 +7,11 @@ import { api } from './api.js';
 const SILENCE_MS = 35_000;
 const RETRY_MS = 5_000;
 
+export const queueQuery = (sessionId) => ({
+  queryKey: ['queue', sessionId],
+  queryFn: async () => (await api(`/queue/${sessionId}`)).queue,
+});
+
 // The server only says "this queue changed", and the page then loads its own
 // view. If the live connection drops, regular refreshing takes over.
 export function useLiveQueue(sessionId) {
@@ -14,8 +19,7 @@ export function useLiveQueue(sessionId) {
   const [isLive, setIsLive] = useState(false);
 
   const query = useQuery({
-    queryKey: ['queue', sessionId],
-    queryFn: async () => (await api(`/queue/${sessionId}`)).queue,
+    ...queueQuery(sessionId),
     refetchInterval: isLive ? 60_000 : 10_000,
   });
   const canFollow = query.isSuccess;

@@ -46,6 +46,7 @@ export const session = model({
   doctor: doctor.extend({ qualifications: text }),
   totalSlots: count,
   freeSlotCount: count,
+  nextFreeAt: time.nullable(),
 });
 export const sessionWithSlots = session.extend({
   freeSlots: z.array(model({ slotNumber: count, startsAt: time, endsAt: time })),

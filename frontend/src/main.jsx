@@ -1,7 +1,4 @@
-import '@fontsource/hind-siliguri/latin-400.css';
-import '@fontsource/hind-siliguri/latin-500.css';
-import '@fontsource/hind-siliguri/latin-600.css';
-import '@fontsource/hind-siliguri/latin-700.css';
+import '@fontsource-variable/figtree';
 import './styles.css';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';

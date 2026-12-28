@@ -1,7 +1,9 @@
 import { Link, Navigate, useLocation } from 'react-router';
 import { ErrorNotice } from '../components/Feedback.jsx';
 import { Field } from '../components/Field.jsx';
+import { LoginReason } from '../components/LoginReason.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
+import { PasswordField } from '../components/PasswordField.jsx';
 import { PatientFields } from '../components/PatientFields.jsx';
 import { homeFor, useMe, useStartSession } from '../lib/auth.js';
 
@@ -16,8 +18,9 @@ export function RegisterPage() {
   return (
     <div className="narrow">
       <PageHeader title="Create an account">
-        <p>One account works at every branch.</p>
+        <p>It is free, takes about a minute and works at every branch.</p>
       </PageHeader>
+      <LoginReason state={location.state} />
       <form
         className="panel form"
         onSubmit={(event) => {
@@ -35,10 +38,7 @@ export function RegisterPage() {
           required
           error={errors.email}
         />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
+        <PasswordField
           autoComplete="new-password"
           minLength={10}
           required

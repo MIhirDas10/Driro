@@ -20,7 +20,7 @@ const include = {
 
 const takenNumbers = (session) => session.appointments.map((appointment) => appointment.slotNumber);
 
-const toSession = (session) => ({
+const describe = (session, free) => ({
   id: session.id,
   status: session.status,
   startsAt: session.startsAt,
@@ -34,8 +34,11 @@ const toSession = (session) => ({
     qualifications: session.doctor.qualifications,
   },
   totalSlots: countSlots(session),
-  freeSlotCount: freeSlots(session, takenNumbers(session)).length,
+  freeSlotCount: free.length,
+  nextFreeAt: free[0]?.startsAt ?? null,
 });
+
+const toSession = (session) => describe(session, freeSlots(session, takenNumbers(session)));
 
 export async function listSessions({ branchId, doctorId, speciality, date }) {
   const now = new Date();
@@ -62,7 +65,8 @@ export async function listSessions({ branchId, doctorId, speciality, date }) {
 export async function getSessionWithSlots(id) {
   const session = await prisma.doctorSession.findUnique({ where: { id }, include });
   if (!session) throw notFound('Session');
-  return { ...toSession(session), freeSlots: freeSlots(session, takenNumbers(session)) };
+  const free = freeSlots(session, takenNumbers(session));
+  return { ...describe(session, free), freeSlots: free };
 }
 
 export const listBranches = () =>
