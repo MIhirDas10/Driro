@@ -1,0 +1,237 @@
+// Rules Prisma cannot express (partial unique indexes, checks, triggers) are at
+// the end of the init migration. Read both files together.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  RECEPTIONIST
+  DOCTOR
+  LAB_TECHNICIAN
+  ADMIN
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+enum SessionStatus {
+  OPEN
+  RUNNING
+  FINISHED
+  CANCELLED
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CHECKED_IN
+  IN_CONSULTATION
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum LabOrderStatus {
+  ORDERED
+  SAMPLE_COLLECTED
+  TESTING
+  AWAITING_APPROVAL
+  RELEASED
+}
+
+enum NotificationType {
+  APPOINTMENT_BOOKED
+  SESSION_CANCELLED
+  REPORT_RELEASED
+}
+
+model Branch {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  address   String
+  phone     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  staff     User[]
+  sessions  DoctorSession[]
+  labOrders LabOrder[]
+
+  @@map("branches")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique // stored in lower case, enforced by a check
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         Role
+  branchId     String?  @map("branch_id") @db.Uuid // required for reception and lab staff
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branch         Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  patient        Patient?
+  doctor         Doctor?
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  resultsEntered LabOrder[]     @relation("ResultEnteredBy")
+  approvals      LabOrder[]     @relation("ApprovedBy")
+
+  @@index([branchId])
+  @@map("users")
+}
+
+// One record per person, shared by every branch.
+model Patient {
+  id            String   @id @default(uuid()) @db.Uuid
+  patientNumber String   @unique @default(dbgenerated("('PT-'::text || lpad((nextval('patient_number_seq'::regclass))::text, 6, '0'::text))")) @map("patient_number")
+  userId        String?  @unique @map("user_id") @db.Uuid // empty for walk-in patients
+  fullName      String   @map("full_name")
+  phone         String // not unique: families often share one phone
+  dateOfBirth   DateTime @map("date_of_birth") @db.Date
+  gender        Gender
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+  labOrders    LabOrder[]
+
+  @@index([phone])
+  @@map("patients")
+}
+
+model Doctor {
+  id             String @id @default(uuid()) @db.Uuid
+  userId         String @unique @map("user_id") @db.Uuid
+  speciality     String
+  qualifications String
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sessions  DoctorSession[]
+  labOrders LabOrder[]
+
+  @@index([speciality])
+  @@map("doctors")
+}
+
+// A block of time in which a doctor sees patients at one branch.
+model DoctorSession {
+  id           String        @id @default(uuid()) @db.Uuid
+  doctorId     String        @map("doctor_id") @db.Uuid
+  branchId     String        @map("branch_id") @db.Uuid
+  startsAt     DateTime      @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime      @map("ends_at") @db.Timestamptz(3)
+  slotMinutes  Int           @map("slot_minutes")
+  status       SessionStatus @default(OPEN)
+  cancelReason String?       @map("cancel_reason")
+  version      Int           @default(1)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  doctor       Doctor        @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+
+  @@index([doctorId, startsAt])
+  @@index([branchId, startsAt])
+  @@map("doctor_sessions")
+}
+
+model Appointment {
+  id                String            @id @default(uuid()) @db.Uuid
+  sessionId         String            @map("session_id") @db.Uuid
+  patientId         String            @map("patient_id") @db.Uuid
+  slotNumber        Int               @map("slot_number") // also the patient's serial number
+  status            AppointmentStatus @default(BOOKED)
+  rescheduledFromId String?           @unique @map("rescheduled_from_id") @db.Uuid
+  checkedInAt       DateTime?         @map("checked_in_at") @db.Timestamptz(3)
+  calledAt          DateTime?         @map("called_at") @db.Timestamptz(3)
+  completedAt       DateTime?         @map("completed_at") @db.Timestamptz(3)
+  version           Int               @default(1)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session         DoctorSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  patient         Patient       @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  rescheduledFrom Appointment?  @relation("Reschedule", fields: [rescheduledFromId], references: [id], onDelete: Restrict)
+  rescheduledTo   Appointment?  @relation("Reschedule")
+  labOrders       LabOrder[]
+
+  @@index([sessionId, status])
+  @@index([patientId, createdAt])
+  @@map("appointments")
+}
+
+model LabOrder {
+  id                String         @id @default(uuid()) @db.Uuid
+  patientId         String         @map("patient_id") @db.Uuid
+  branchId          String         @map("branch_id") @db.Uuid
+  orderedByDoctorId String         @map("ordered_by_doctor_id") @db.Uuid
+  appointmentId     String?        @map("appointment_id") @db.Uuid
+  testName          String         @map("test_name")
+  status            LabOrderStatus @default(ORDERED)
+  result            String?
+  resultEnteredById String?        @map("result_entered_by_id") @db.Uuid
+  approvedById      String?        @map("approved_by_id") @db.Uuid
+  releasedAt        DateTime?      @map("released_at") @db.Timestamptz(3)
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  patient         Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  branch          Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  orderedBy       Doctor       @relation(fields: [orderedByDoctorId], references: [id], onDelete: Restrict)
+  appointment     Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  resultEnteredBy User?        @relation("ResultEnteredBy", fields: [resultEnteredById], references: [id], onDelete: Restrict)
+  approvedBy      User?        @relation("ApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, status])
+  @@index([patientId, createdAt])
+  @@map("lab_orders")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String
+  body      String
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// Append-only: a trigger rejects updates and deletes.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid // empty when the system acted
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id") @db.Uuid
+  before     Json?
+  after      Json?
+  reason     String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
