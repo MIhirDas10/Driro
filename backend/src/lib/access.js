@@ -59,7 +59,13 @@ export function appointmentScope(user) {
   }
 }
 
-// Whose queue a user may open. Patients need an active booking in it.
+// Bookings that still count, plus those the clinic itself had to cancel.
+export const HELD_OR_DISPLACED = {
+  OR: [{ status: { not: 'CANCELLED' } }, { displacedAt: { not: null } }],
+};
+
+// Whose queue a user may open. Patients need a booking in it. They keep access
+// when the clinic cancels, so an open page can tell them what happened.
 export function sessionScope(user) {
   switch (user.role) {
     case 'ADMIN':
@@ -70,9 +76,7 @@ export function sessionScope(user) {
       return { doctor: { userId: user.id } };
     case 'PATIENT':
       return {
-        appointments: {
-          some: { patient: { userId: user.id }, status: { not: 'CANCELLED' } },
-        },
+        appointments: { some: { patient: { userId: user.id }, ...HELD_OR_DISPLACED } },
       };
     default:
       return NOTHING;

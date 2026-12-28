@@ -1,5 +1,7 @@
 // Pure queue rules: no database access, so they are easy to read and test.
 
+import { slotTimes } from './slots.js';
+
 const MINUTE = 60_000;
 const MIN_SAMPLES = 3; // fewer finished visits than this say little about the doctor's pace
 const MIN_MINUTES = 2;
@@ -32,12 +34,15 @@ export function patientsAhead(appointments, mine) {
   });
 }
 
-// When this patient can expect to be called.
+// When this patient can expect to be called. Someone who has not arrived is not
+// told to come before their own slot, even if the queue is short.
 export function estimateCallTime(session, appointments, mine, now = new Date()) {
   const perPatient = minutesPerPatient(session, appointments);
   const minutes = patientsAhead(appointments, mine).reduce((total, item) => {
     const spent = item.status === 'IN_CONSULTATION' ? (now - item.calledAt) / MINUTE : 0;
     return total + Math.max(0, perPatient - spent);
   }, 0);
-  return new Date(Math.max(+now, +session.startsAt) + minutes * MINUTE);
+  const expected = Math.max(+now, +session.startsAt) + minutes * MINUTE;
+  if (mine.status !== 'BOOKED') return new Date(expected);
+  return new Date(Math.max(expected, +slotTimes(session, mine.slotNumber).startsAt));
 }

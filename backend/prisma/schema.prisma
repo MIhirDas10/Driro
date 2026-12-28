@@ -175,6 +175,8 @@ model Appointment {
   checkedInAt       DateTime?         @map("checked_in_at") @db.Timestamptz(3)
   calledAt          DateTime?         @map("called_at") @db.Timestamptz(3)
   completedAt       DateTime?         @map("completed_at") @db.Timestamptz(3)
+  displacedAt       DateTime?         @map("displaced_at") @db.Timestamptz(3) // the clinic cancelled the session
+  settledAt         DateTime?         @map("settled_at") @db.Timestamptz(3) // given a new time, or closed by reception
   version           Int               @default(1)
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -200,6 +202,7 @@ model LabOrder {
   status            LabOrderStatus @default(ORDERED)
   result            String?
   resultEnteredById String?        @map("result_entered_by_id") @db.Uuid
+  returnReason      String?        @map("return_reason") // set when the doctor sends a result back
   approvedById      String?        @map("approved_by_id") @db.Uuid
   releasedAt        DateTime?      @map("released_at") @db.Timestamptz(3)
   version           Int            @default(1)

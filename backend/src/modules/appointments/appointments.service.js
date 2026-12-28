@@ -2,7 +2,14 @@ import { appointmentScope } from '../../lib/access.js';
 import { writeAudit } from '../../lib/audit.js';
 import { prisma } from '../../lib/db.js';
 import { AppError, forbidden, isUniqueViolation, notFound } from '../../lib/errors.js';
-import { BOOKABLE_STATUSES, countSlots, freeSlots, slotTimes } from '../../lib/slots.js';
+import {
+  BOOKABLE_STATUSES,
+  countSlots,
+  dhakaTime,
+  freeSlots,
+  overlaps,
+  slotTimes,
+} from '../../lib/slots.js';
 import { announceQueueChange } from '../queue/queue.events.js';
 
 const MAX_UPCOMING = 5; // stops one account from holding many slots
@@ -17,9 +24,11 @@ const include = {
   },
 };
 
-const toAppointment = ({ id, status, slotNumber, version, patient, session }) => ({
+const toAppointment = ({ id, status, slotNumber, version, patient, session, ...rest }) => ({
   id,
   status,
+  needsNewTime: Boolean(rest.displacedAt && !rest.settledAt),
+  cancelReason: rest.displacedAt ? session.cancelReason : null,
   serial: slotNumber,
   ...slotTimes(session, slotNumber),
   version,
@@ -32,11 +41,6 @@ const toAppointment = ({ id, status, slotNumber, version, patient, session }) =>
     speciality: session.doctor.speciality,
   },
 });
-
-const dhakaTime = (date) =>
-  date.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
-
-const overlaps = (a, b) => a.startsAt < b.endsAt && b.startsAt < a.endsAt;
 
 const findActive = (db, sessionId, patientId) =>
   db.appointment.findFirst({
@@ -64,12 +68,11 @@ function choosePatientId(user, requestedId) {
   return requestedId;
 }
 
-export async function bookAppointment(user, { sessionId, slotNumber, patientId: requestedId }) {
+export async function bookAppointment(user, { patientId: requestedId, ...details }) {
+  const { sessionId } = details;
   const patientId = choosePatientId(user, requestedId);
   try {
-    const result = await prisma.$transaction((tx) =>
-      book(tx, user, { sessionId, slotNumber, patientId }),
-    );
+    const result = await prisma.$transaction((tx) => book(tx, user, { ...details, patientId }));
     if (result.created) announceQueueChange(sessionId);
     return result;
   } catch (error) {
@@ -79,7 +82,7 @@ export async function bookAppointment(user, { sessionId, slotNumber, patientId: 
   }
 }
 
-async function book(tx, user, { sessionId, slotNumber, patientId }) {
+async function book(tx, user, { sessionId, slotNumber, patientId, rescheduledFromId }) {
   // Locks are always taken in this order (patient, then session) to avoid deadlocks.
   // The patient lock makes a double click wait, so the second request sees the first.
   const [patient] = await tx.$queryRaw`
@@ -119,10 +122,13 @@ async function book(tx, user, { sessionId, slotNumber, patientId }) {
       'This time has already passed. Please choose a later slot.',
     );
   }
-  await checkOtherBookings(tx, user, patientId, times);
+  // Not limited when replacing a visit the clinic cancelled: that was not their choice.
+  const isLimited = user.role === 'PATIENT' && !rescheduledFromId;
+  await checkOtherBookings(tx, patientId, times, isLimited);
+  if (rescheduledFromId) await settleDisplaced(tx, user, rescheduledFromId, patientId);
 
   const appointment = await tx.appointment.create({
-    data: { sessionId, patientId, slotNumber },
+    data: { sessionId, patientId, slotNumber, rescheduledFromId },
     include,
   });
   await writeAudit(tx, {
@@ -130,7 +136,7 @@ async function book(tx, user, { sessionId, slotNumber, patientId }) {
     action: 'APPOINTMENT_BOOKED',
     entityType: 'Appointment',
     entityId: appointment.id,
-    after: { sessionId, patientId, slotNumber, status: 'BOOKED' },
+    after: { sessionId, patientId, slotNumber, rescheduledFromId, status: 'BOOKED' },
   });
   await notify(
     tx,
@@ -142,7 +148,23 @@ async function book(tx, user, { sessionId, slotNumber, patientId }) {
   return { appointment: toAppointment(appointment), created: true };
 }
 
-async function checkOtherBookings(tx, user, patientId, times) {
+// The patient is locked, so two requests cannot both replace the same visit.
+async function settleDisplaced(tx, user, id, patientId) {
+  const lost = await tx.appointment.findFirst({
+    where: { AND: [{ id, patientId, displacedAt: { not: null } }, appointmentScope(user)] },
+    include: { rescheduledTo: { select: { id: true } } },
+  });
+  if (!lost) throw notFound('Appointment');
+  if (lost.rescheduledTo) {
+    throw new AppError(409, 'ALREADY_RESCHEDULED', 'This visit already has a new time.');
+  }
+  await tx.appointment.update({
+    where: { id },
+    data: { settledAt: new Date(), version: { increment: 1 } },
+  });
+}
+
+async function checkOtherBookings(tx, patientId, times, isLimited) {
   const others = await tx.appointment.findMany({
     where: {
       patientId,
@@ -154,7 +176,7 @@ async function checkOtherBookings(tx, user, patientId, times) {
   if (others.some((other) => overlaps(times, slotTimes(other.session, other.slotNumber)))) {
     throw new AppError(409, 'TIME_CONFLICT', 'There is already another appointment at this time.');
   }
-  if (user.role === 'PATIENT' && others.length >= MAX_UPCOMING) {
+  if (isLimited && others.length >= MAX_UPCOMING) {
     throw new AppError(
       409,
       'TOO_MANY_BOOKINGS',

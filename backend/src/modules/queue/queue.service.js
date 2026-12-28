@@ -1,4 +1,4 @@
-import { appointmentScope, sessionScope } from '../../lib/access.js';
+import { appointmentScope, HELD_OR_DISPLACED, sessionScope } from '../../lib/access.js';
 import { writeAudit } from '../../lib/audit.js';
 import { prisma } from '../../lib/db.js';
 import { AppError, notFound } from '../../lib/errors.js';
@@ -10,7 +10,7 @@ const include = {
   branch: { select: { id: true, name: true } },
   doctor: { select: { id: true, speciality: true, user: { select: { fullName: true } } } },
   appointments: {
-    where: { status: { not: 'CANCELLED' } },
+    where: HELD_OR_DISPLACED,
     include: {
       patient: { select: { id: true, patientNumber: true, fullName: true, phone: true } },
     },
@@ -21,6 +21,7 @@ const include = {
 const sessionSummary = (session) => ({
   id: session.id,
   status: session.status,
+  cancelReason: session.cancelReason,
   startsAt: session.startsAt,
   endsAt: session.endsAt,
   branch: session.branch,
@@ -56,6 +57,7 @@ const staffView = (session) =>
     slotStartsAt: slotTimes(session, item.slotNumber).startsAt,
     checkedInAt: item.checkedInAt,
     calledAt: item.calledAt,
+    needsNewTime: Boolean(item.displacedAt && !item.settledAt),
     patient: item.patient,
   }));
 

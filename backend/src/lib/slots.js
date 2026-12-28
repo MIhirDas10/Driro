@@ -11,6 +11,8 @@ export function slotTimes({ startsAt, slotMinutes }, slotNumber) {
   return { startsAt: start, endsAt: new Date(+start + slotMinutes * MINUTE) };
 }
 
+export const overlaps = (a, b) => a.startsAt < b.endsAt && b.startsAt < a.endsAt;
+
 // Slots that nobody holds and that have not started yet.
 export function freeSlots(session, takenNumbers, now = new Date()) {
   if (!BOOKABLE_STATUSES.includes(session.status)) return [];
@@ -26,6 +28,10 @@ export function freeSlots(session, takenNumbers, now = new Date()) {
 // Today's date in Dhaka, or the Dhaka date of the given moment.
 export const dhakaDate = (moment = new Date()) =>
   new Date(+moment + 6 * 60 * MINUTE).toISOString().slice(0, 10);
+
+// For messages, such as "29 Dec 2026, 10:15".
+export const dhakaTime = (date) =>
+  date.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
 
 // The start and end of a calendar day in Dhaka (UTC+6 all year).
 export function dhakaDay(date) {

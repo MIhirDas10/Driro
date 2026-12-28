@@ -55,6 +55,7 @@ async function seed(tx, passwordHash) {
     ['doctor.rahman@clinic.test', 'Dr. Demo Rahman', 'Medicine', 'MBBS, FCPS (Medicine)'],
     ['doctor.sultana@clinic.test', 'Dr. Demo Sultana', 'Cardiology', 'MBBS, MD (Cardiology)'],
     ['doctor.karim@clinic.test', 'Dr. Demo Karim', 'Paediatrics', 'MBBS, DCH'],
+    ['doctor.nahar@clinic.test', 'Dr. Demo Nahar', 'General Practice', 'MBBS'],
   ]) {
     const user = await addUser(email, name, 'DOCTOR');
     doctors.push(await tx.doctor.create({ data: { userId: user.id, speciality, qualifications } }));
@@ -80,7 +81,9 @@ async function seed(tx, passwordHash) {
     );
   }
 
-  // Every doctor works mornings in one branch and evenings in the other.
+  // Three doctors work mornings in one branch and evenings in the other. The
+  // fourth is on duty all day, so the live queue can be tried at any hour.
+  const allDayDoctor = doctors.pop();
   const schedule = [];
   for (let day = 0; day < DAYS_OF_SESSIONS; day += 1) {
     for (const [index, doctor] of doctors.entries()) {
@@ -96,6 +99,13 @@ async function seed(tx, passwordHash) {
       addSession(first, 10, 13);
       addSession(second, 17, 20);
     }
+    schedule.push({
+      doctorId: allDayDoctor.id,
+      branchId: dhanmondi.id,
+      slotMinutes: 15,
+      startsAt: dhakaTime(day, 0),
+      endsAt: dhakaTime(day + 1, 0),
+    });
   }
   await tx.doctorSession.createMany({ data: schedule });
   const tomorrowMorning = await tx.doctorSession.findFirstOrThrow({
@@ -109,10 +119,7 @@ async function seed(tx, passwordHash) {
   }
 
   // One lab order at each stage.
-  const approver = await tx.user.findUniqueOrThrow({
-    where: { email: 'doctor.rahman@clinic.test' },
-  });
-  const base = { branchId: dhanmondi.id, orderedByDoctorId: doctors[0].id };
+  const base = { branchId: dhanmondi.id, orderedByDoctorId: allDayDoctor.id };
   const withResult = {
     result: 'Fictional result: within the normal range.',
     resultEnteredById: labTech.id,
@@ -125,7 +132,7 @@ async function seed(tx, passwordHash) {
         testName: 'Complete Blood Count',
         status: 'RELEASED',
         ...withResult,
-        approvedById: approver.id,
+        approvedById: allDayDoctor.userId,
         releasedAt: new Date(),
       },
       {

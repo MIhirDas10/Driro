@@ -10,9 +10,11 @@ export async function requireLogin(req, res, next) {
   next();
 }
 
-export const requireRole =
-  (...roles) =>
-  (req, res, next) => {
+export function requireRole(...roles) {
+  const handler = (req, res, next) => {
     if (!roles.includes(req.user.role)) throw forbidden();
     next();
   };
+  handler.roles = roles; // read by the API documentation
+  return handler;
+}

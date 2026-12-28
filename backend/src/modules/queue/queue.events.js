@@ -6,7 +6,9 @@ import { EventEmitter } from 'node:events';
 // This works inside one server process. Running several would need a shared
 // channel, such as Redis or PostgreSQL LISTEN/NOTIFY.
 
-const HEARTBEAT_MS = 25_000; // keeps proxies from closing a quiet connection
+// Keeps proxies from closing a quiet connection, and lets the page notice a dead
+// one: a proxy can hold a line open long after the server is gone.
+const HEARTBEAT_MS = 15_000;
 const emitter = new EventEmitter().setMaxListeners(0);
 const openStreams = new Set();
 
@@ -24,7 +26,7 @@ export function streamQueueChanges(req, res, sessionId) {
   const send = () => res.write('event: queue\ndata: {}\n\n');
   emitter.on(sessionId, send);
   openStreams.add(res);
-  const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
+  const heartbeat = setInterval(() => res.write('event: ping\ndata: {}\n\n'), HEARTBEAT_MS);
 
   // Browsers reconnect by themselves. This first message makes them refresh,
   // so nothing that happened while they were offline is missed.

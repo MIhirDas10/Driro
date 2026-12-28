@@ -3,15 +3,18 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
-import { prisma } from './lib/db.js';
+import { docsRoutes } from './docs/docs.routes.js';
 import { requireLogin } from './middleware/auth.js';
 import { errorHandler, unknownRoute } from './middleware/errors.js';
 import { sameOrigin } from './middleware/same-origin.js';
 import { appointmentRoutes } from './modules/appointments/appointments.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { healthRoutes } from './modules/health/health.routes.js';
 import { labOrderRoutes } from './modules/lab-orders/lab-orders.routes.js';
+import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 import { patientRoutes } from './modules/patients/patients.routes.js';
 import { queueRoutes } from './modules/queue/queue.routes.js';
+import { followUpRoutes } from './modules/rescheduling/rescheduling.routes.js';
 import { sessionRoutes } from './modules/sessions/sessions.routes.js';
 
 export function createApp() {
@@ -29,19 +32,21 @@ export function createApp() {
   app.use(express.json({ limit: '50kb' }));
   app.use(cookieParser());
 
-  app.get('/api/health', async (req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok' });
-  });
-
-  app.use('/api/auth', authRoutes());
-  app.use('/api', sessionRoutes);
-
-  // Everything below needs a login.
-  app.use('/api/appointments', requireLogin, appointmentRoutes);
-  app.use('/api/patients', requireLogin, patientRoutes);
-  app.use('/api/queue', requireLogin, queueRoutes);
-  app.use('/api/lab-orders', requireLogin, labOrderRoutes);
+  const modules = [
+    { path: '/api/health', router: healthRoutes },
+    { path: '/api/auth', router: authRoutes() },
+    { path: '/api', router: sessionRoutes },
+    { path: '/api/appointments', router: appointmentRoutes, needsLogin: true },
+    { path: '/api/patients', router: patientRoutes, needsLogin: true },
+    { path: '/api/queue', router: queueRoutes, needsLogin: true },
+    { path: '/api/follow-ups', router: followUpRoutes, needsLogin: true },
+    { path: '/api/notifications', router: notificationRoutes, needsLogin: true },
+    { path: '/api/lab-orders', router: labOrderRoutes, needsLogin: true },
+  ];
+  for (const { path, router, needsLogin } of modules) {
+    app.use(path, ...(needsLogin ? [requireLogin] : []), router);
+  }
+  app.use('/api', docsRoutes(modules)); // reads the same list, so nothing is left out
 
   app.use(unknownRoute);
   app.use(errorHandler);

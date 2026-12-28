@@ -83,6 +83,12 @@ describe('waiting time rules', () => {
     expect(estimateCallTime(plan, all, mine, now)).toEqual(new Date(+now + 20 * MINUTE)); // 5 + 15
   });
 
+  it('never asks someone who has not arrived to come before their slot', () => {
+    const slotNine = new Date('2030-01-01T07:00:00Z');
+    expect(estimateCallTime(plan, [], item(9, 'BOOKED'), now)).toEqual(slotNine);
+    expect(estimateCallTime(plan, [], item(9, 'CHECKED_IN'), now)).toEqual(now);
+  });
+
   it("follows the doctor's real pace after three finished visits", () => {
     const done = (slotNumber, minutes) =>
       item(slotNumber, 'COMPLETED', {
