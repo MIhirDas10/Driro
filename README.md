@@ -1,4 +1,4 @@
-# Driro
+# দৃঢ় | Driro
 
 Appointment booking, live queue and lab reports for a multi-branch healthcare and diagnostic center.
 
