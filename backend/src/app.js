@@ -48,6 +48,9 @@ export function createApp() {
   }
   app.use('/api', docsRoutes(modules)); // reads the same list, so nothing is left out
 
+  // The API has no home page, so its bare address leads to the documentation.
+  app.get('/', (req, res) => res.redirect('/api/docs'));
+
   app.use(unknownRoute);
   app.use(errorHandler);
   return app;

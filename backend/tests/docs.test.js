@@ -45,6 +45,9 @@ describe('the API documentation', () => {
     for (const file of files) await request(app).get(file).expect(200);
   });
 
+  it('opens from the bare address of the API', () =>
+    request(app).get('/').expect(302).expect('Location', '/api/docs'));
+
   it('allows requests from its own page, and still refuses other websites', async () => {
     const logOutFrom = (origin) =>
       request(app).post('/api/auth/logout').set('Host', 'api.test').set('Origin', origin);
