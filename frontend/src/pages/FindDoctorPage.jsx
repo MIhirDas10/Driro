@@ -63,16 +63,19 @@ function HowItWorks() {
       <ol>
         <li>
           <CalendarCheck size={28} aria-hidden="true" />
+          <span className="step-number">Step 1</span>
           <h3>Book your serial</h3>
           <p>The time you choose is yours. Nobody else can book the same slot.</p>
         </li>
         <li>
           <Smartphone size={28} aria-hidden="true" />
+          <span className="step-number">Step 2</span>
           <h3>Follow the queue</h3>
           <p>See who is being served and when to come back to the waiting room.</p>
         </li>
         <li>
           <FileText size={28} aria-hidden="true" />
+          <span className="step-number">Step 3</span>
           <h3>Get your report online</h3>
           <p>You are notified as soon as your doctor has approved the result.</p>
         </li>

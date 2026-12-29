@@ -7,6 +7,7 @@ import { useLogout, useMe } from '../lib/auth.js';
 import { ROLE_NAMES } from '../lib/format.js';
 import { useFollowUps, useNotifications } from '../lib/inbox.js';
 import { Avatar } from './Avatar.jsx';
+import { Footer } from './Footer.jsx';
 
 const LINKS = {
   PATIENT: [
@@ -115,12 +116,7 @@ export function Layout() {
       <main id="main">
         <Outlet />
       </main>
-      <footer className="footer">
-        <div className="footer-inner">
-          <p>Driro is a demonstration. All people and medical data are fictional.</p>
-          <a href="/api/docs">API documentation</a>
-        </div>
-      </footer>
+      <Footer links={LINKS[user?.role]} />
     </>
   );
 }
