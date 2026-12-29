@@ -24,7 +24,7 @@ function Visit({ session, doctorName }) {
     return (
       <div className="visit-option visit-option-full">
         {details}
-        <span className="visit-option-foot">Fully booked</span>
+        <span className="visit-option-foot">No free times left</span>
       </div>
     );
   }

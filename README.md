@@ -4,6 +4,10 @@ Appointment booking, live queue and lab reports for a multi-branch healthcare an
 
 All people and medical data in this project are fictional.
 
+**Live app:** https://driro.vercel.app, with one-click demo accounts on the login page. **API documentation:** https://driro.vercel.app/api/docs
+
+The API runs on a free server that sleeps when nobody uses it, so the first visit can take up to a minute.
+
 ## Features
 
 - **Free slots:** anyone can check a doctor's availability before travelling.

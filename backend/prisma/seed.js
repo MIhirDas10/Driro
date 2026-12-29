@@ -65,7 +65,7 @@ async function seed(tx, passwordHash) {
     ['doctor.nahar@clinic.test', 'Dr. Shirin Nahar', 'General Practice', 'MBBS', 'shirin-nahar'],
   ]) {
     const user = await addUser(email, name, 'DOCTOR');
-    const photoUrl = `/doctors/${photo}.svg`; // served by the website
+    const photoUrl = `/doctors/${photo}.webp`; // served by the website
     doctors.push(
       await tx.doctor.create({ data: { userId: user.id, speciality, qualifications, photoUrl } }),
     );

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { dhakaDate, formatTime, plural, serial } from '../lib/format.js';
 import { BoardCell, QueueBoard } from './QueueBoard.jsx';
@@ -39,6 +40,13 @@ function adviceFor({ session, mine }) {
 export function PatientQueue({ queue }) {
   const { mine } = queue;
   const [title, text, isUrgent] = adviceFor(queue);
+  const { fullName } = queue.session.doctor;
+
+  // Also seen by someone who is looking at another browser tab.
+  useEffect(() => {
+    document.title = `${isUrgent ? title : fullName} | Driro`;
+  }, [title, isUrgent, fullName]);
+
   return (
     <>
       <QueueBoard nowServing={queue.nowServing}>

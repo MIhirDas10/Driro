@@ -1,12 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
-import { Link } from 'react-router';
 import { api, withQuery } from '../lib/api.js';
 import { ErrorNotice } from './Feedback.jsx';
 import { Field } from './Field.jsx';
+import { RegisterPatient } from './RegisterPatient.jsx';
 
 export function PatientPicker({ patient, onChange, error }) {
   const [text, setText] = useState('');
+  const [isNew, setIsNew] = useState(false);
   const search = useDeferredValue(text.trim());
   const { data: patients = [], error: searchError } = useQuery({
     queryKey: ['patients', search],
@@ -25,6 +26,19 @@ export function PatientPicker({ patient, onChange, error }) {
           Change
         </button>
       </div>
+    );
+  }
+
+  // Registering here keeps the chosen session and time on the screen.
+  if (isNew) {
+    return (
+      <RegisterPatient
+        onRegistered={(saved) => {
+          setIsNew(false);
+          onChange(saved);
+        }}
+        onClose={() => setIsNew(false)}
+      />
     );
   }
 
@@ -49,7 +63,10 @@ export function PatientPicker({ patient, onChange, error }) {
             </li>
           ))}
           <li className="picker-new">
-            Not listed? <Link to="/patients">Register a new patient</Link>
+            Not listed?{' '}
+            <button type="button" className="text-button" onClick={() => setIsNew(true)}>
+              Register a new patient
+            </button>
           </li>
         </ul>
       )}

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Plus } from 'lucide-react';
+import { CircleAlert, CircleCheck, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
 import { Empty, ErrorNotice, Loading, Status } from '../components/Feedback.jsx';
 import { NewTimes } from '../components/NewTimes.jsx';
@@ -9,7 +9,7 @@ import { PageHeader } from '../components/PageHeader.jsx';
 import { RecentMessages } from '../components/RecentMessages.jsx';
 import { VisitCard } from '../components/VisitCard.jsx';
 import { api } from '../lib/api.js';
-import { dhakaDate, formatDate, formatTime } from '../lib/format.js';
+import { dhakaDate, formatDate, formatTime, serial } from '../lib/format.js';
 
 const ACTIVE = ['BOOKED', 'CHECKED_IN', 'IN_CONSULTATION'];
 const groupOf = ({ status, startsAt, needsNewTime }) => {
@@ -23,6 +23,28 @@ const TABS = [
   ['past', 'Past', 'No past visits'],
   ['cancelled', 'Cancelled', 'No cancelled visits'],
 ];
+
+function JustBooked({ appointment }) {
+  const { doctor, branch, startsAt } = appointment;
+  const isToday = dhakaDate(startsAt) === dhakaDate();
+  return (
+    <section className="booked" role="status">
+      <CircleCheck size={28} aria-hidden="true" />
+      <div>
+        <h2>Your visit is booked. Your serial is {serial(appointment.serial)}.</h2>
+        <p>
+          {doctor.fullName}, {formatDate(startsAt)} at {formatTime(startsAt)}, {branch.name}.
+        </p>
+        <p>
+          Check in at reception when you arrive.{' '}
+          {isToday
+            ? 'You can follow the queue from here until then.'
+            : 'On the day, you can follow the queue from this page.'}
+        </p>
+      </div>
+    </section>
+  );
+}
 
 function DisplacedVisit({ appointment }) {
   const { id, doctor, startsAt, cancelReason } = appointment;
@@ -57,12 +79,16 @@ function EarlierVisit({ appointment }) {
         </div>
       </div>
       <Status value={status} label={status === 'BOOKED' ? 'Not attended' : undefined} />
+      <Link to={`/?name=${encodeURIComponent(doctor.fullName)}`} className="button button-small">
+        Book again
+      </Link>
     </li>
   );
 }
 
 export function AppointmentsPage() {
   const [tab, setTab] = useState('upcoming');
+  const { state } = useLocation();
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['appointments'],
     queryFn: async () => (await api('/appointments')).appointments,
@@ -70,6 +96,7 @@ export function AppointmentsPage() {
   });
   const inGroup = (name) => (data ?? []).filter((appointment) => groupOf(appointment) === name);
   const upcoming = inGroup('upcoming').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const justBooked = upcoming.find(({ id }) => id === state?.bookedId);
   const shown = tab === 'upcoming' ? upcoming : inGroup(tab);
   const emptyTitle = TABS.find(([name]) => name === tab)[2];
 
@@ -85,6 +112,7 @@ export function AppointmentsPage() {
         }
       />
       <ErrorNotice error={error} onRetry={refetch} />
+      {justBooked && <JustBooked appointment={justBooked} />}
       {inGroup('displaced').map((appointment) => (
         <DisplacedVisit key={appointment.id} appointment={appointment} />
       ))}

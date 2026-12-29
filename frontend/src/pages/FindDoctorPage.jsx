@@ -114,7 +114,11 @@ export function FindDoctorPage() {
   });
   const sessions = useQuery({
     queryKey: ['sessions', date],
-    queryFn: async () => (await api(withQuery('/sessions', { date }))).sessions,
+    queryFn: async () => {
+      const { sessions: found } = await api(withQuery('/sessions', { date }));
+      // Nobody can book a session that is already over.
+      return found.filter(({ endsAt }) => Date.parse(endsAt) > Date.now());
+    },
     refetchInterval: 30_000,
   });
 

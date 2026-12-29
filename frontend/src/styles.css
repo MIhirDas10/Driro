@@ -525,6 +525,29 @@ dialog .notice {
   background: var(--green-soft);
   color: var(--green);
 }
+.booked {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+  padding: 1.25rem 1.4rem;
+  background: var(--green-soft);
+  border-radius: var(--radius);
+}
+.booked svg {
+  flex: none;
+  color: var(--green);
+}
+.booked h2 {
+  margin-bottom: 0.25rem;
+}
+.messages a {
+  color: inherit;
+  text-decoration: none;
+}
+.messages a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
 .empty {
   display: grid;
   justify-items: center;
@@ -1050,7 +1073,7 @@ a.visit-option:hover .visit-option-book {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
 }
-.picker-results button {
+.picker-results li:not(.picker-new) button {
   width: 100%;
   padding: 0.7rem 0.95rem;
   background: none;
@@ -1059,7 +1082,7 @@ a.visit-option:hover .visit-option-book {
   text-align: left;
   cursor: pointer;
 }
-.picker-results button:hover {
+.picker-results li:not(.picker-new) button:hover {
   background: var(--brand-soft);
 }
 .picker-new {

@@ -4,6 +4,8 @@ import { formatDate, formatTime } from '../lib/format.js';
 import { useMarkRead, useNotifications } from '../lib/inbox.js';
 
 const SHOWN = 4;
+// Where each message leads. The rest are about appointments.
+const PAGES = { REPORT_RELEASED: '/lab' };
 const LOOKS = {
   SESSION_CANCELLED: [CalendarX, 'is-bad'],
   APPOINTMENT_CANCELLED: [CalendarX, 'is-bad'],
@@ -42,7 +44,9 @@ export function RecentMessages() {
               <Icon size={21} aria-hidden="true" />
               <div>
                 <p>
-                  {readAt ? title : <strong>{title}</strong>}
+                  <Link to={PAGES[type] ?? '/appointments'}>
+                    {readAt ? title : <strong>{title}</strong>}
+                  </Link>
                   {!readAt && <span className="new-mark">New</span>}
                 </p>
                 <p className="small">

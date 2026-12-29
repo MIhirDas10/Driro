@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { post } from '../lib/api.js';
 import { useMe } from '../lib/auth.js';
 import { dhakaDate, formatTime, plural, serial } from '../lib/format.js';
@@ -149,6 +149,8 @@ function QueueRow({ item, sessionId, canManage, isDoctor, isToday }) {
 export function StaffQueue({ queue }) {
   const { data: user } = useMe();
   const { session, patients } = queue;
+  const { state } = useLocation();
+  const justBooked = patients.find((item) => item.appointmentId === state?.bookedId);
   const isActive = ['OPEN', 'RUNNING'].includes(session.status);
   const isToday = dhakaDate(session.startsAt) === dhakaDate();
   const isReception = user?.role === 'RECEPTIONIST';
@@ -157,6 +159,12 @@ export function StaffQueue({ queue }) {
 
   return (
     <>
+      {justBooked && (
+        <p className="notice notice-success" role="status">
+          {justBooked.patient.fullName} is booked for {formatTime(justBooked.slotStartsAt)}, serial{' '}
+          {serial(justBooked.serial)}.
+        </p>
+      )}
       <QueueBoard nowServing={queue.nowServing}>
         <BoardCell label="Waiting">{queue.waitingCount}</BoardCell>
         <BoardCell label="Not arrived">{countOf('BOOKED')}</BoardCell>

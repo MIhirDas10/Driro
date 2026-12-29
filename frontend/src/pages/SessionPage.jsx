@@ -112,9 +112,11 @@ function Booking({ id, replacing, patient, onPatientChange }) {
         patientId: replacing?.patientId ?? patient?.id,
         rescheduledFromId: replacing?.rescheduledFromId,
       }),
-    onSuccess: () => {
+    onSuccess: ({ appointment }) => {
       queryClient.invalidateQueries();
-      navigate(user.role === 'PATIENT' ? '/appointments' : `/queue/${id}`);
+      navigate(user.role === 'PATIENT' ? '/appointments' : `/queue/${id}`, {
+        state: { bookedId: appointment.id },
+      });
     },
     onError: (error) => {
       if (error.code === 'SLOT_TAKEN') {

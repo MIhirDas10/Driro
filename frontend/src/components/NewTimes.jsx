@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api, post } from '../lib/api.js';
 import { formatDate, formatTime, serial } from '../lib/format.js';
 import { Empty, ErrorNotice, Loading } from './Feedback.jsx';
@@ -7,6 +7,7 @@ import { Empty, ErrorNotice, Loading } from './Feedback.jsx';
 // New times for a visit the clinic had to cancel. One click moves the patient.
 export function NewTimes({ appointmentId, patientId }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const queryKey = ['new-times', appointmentId];
   const offers = useQuery({
     queryKey,
@@ -20,7 +21,11 @@ export function NewTimes({ appointmentId, patientId }) {
         patientId,
         rescheduledFromId: appointmentId,
       }),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: ({ appointment }) => {
+      queryClient.invalidateQueries();
+      // Reception stays on its list. A patient sees the new booking confirmed.
+      if (!patientId) navigate('/appointments', { state: { bookedId: appointment.id } });
+    },
     onError: () => queryClient.invalidateQueries({ queryKey }), // show what is still free
   });
 

@@ -1,48 +1,12 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
 import { Avatar } from '../components/Avatar.jsx';
 import { Empty, ErrorNotice, Loading } from '../components/Feedback.jsx';
 import { Field } from '../components/Field.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
-import { PatientFields } from '../components/PatientFields.jsx';
-import { api, post, withQuery } from '../lib/api.js';
+import { RegisterPatient } from '../components/RegisterPatient.jsx';
+import { api, withQuery } from '../lib/api.js';
 import { useMe } from '../lib/auth.js';
-
-function RegisterPatient() {
-  const queryClient = useQueryClient();
-  const register = useMutation({
-    mutationFn: ({ details }) => post('/patients', details),
-    onSuccess: (data, { form }) => {
-      form.reset();
-      return queryClient.invalidateQueries({ queryKey: ['patients'] });
-    },
-  });
-  const saved = register.data?.patient;
-
-  return (
-    <form
-      className="panel form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        register.mutate({ form, details: Object.fromEntries(new FormData(form)) });
-      }}
-    >
-      <h2>Register a walk-in patient</h2>
-      <p>Search first. A patient of any branch is already in the list.</p>
-      <ErrorNotice error={register.error} />
-      {saved && (
-        <p className="notice notice-success" role="status">
-          {saved.fullName} is registered as {saved.patientNumber}.
-        </p>
-      )}
-      <PatientFields errors={register.error?.fields ?? {}} />
-      <button className="button button-primary" disabled={register.isPending}>
-        {register.isPending ? 'Registering' : 'Register patient'}
-      </button>
-    </form>
-  );
-}
 
 export function PatientsPage() {
   const { data: user } = useMe();
